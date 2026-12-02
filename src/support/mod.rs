@@ -1,4 +1,6 @@
 pub mod csv_rows;
+pub mod known_placeholders;
+pub mod merge_fields;
 pub mod passwords;
 pub mod registration;
 pub mod scoped;

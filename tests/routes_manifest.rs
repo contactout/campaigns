@@ -41,9 +41,6 @@ const PENDING: &[&str] = &[
     "campaigns.steps.update",
     "campaigns.steps.destroy",
     "campaigns.stop",
-    "folders.store",
-    "folders.update",
-    "folders.destroy",
     "mailer-connections.index",
     "mailer-connections.store",
     "mailer-connections.oauth.redirect",
@@ -51,18 +48,6 @@ const PENDING: &[&str] = &[
     "mailer-connections.destroy",
     "mailer-connections.signature.update",
     "mailer-connections.verify",
-    "placeholders.update",
-    "placeholders.destroy",
-    "signatures.index",
-    "signatures.store",
-    "signatures.update",
-    "signatures.destroy",
-    "templates.index",
-    "templates.store",
-    "templates.show",
-    "templates.update",
-    "templates.destroy",
-    "placeholders.store",
 ];
 
 #[laravel::test]

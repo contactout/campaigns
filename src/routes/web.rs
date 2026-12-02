@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use crate::http::handlers::password_confirmations::require_password;
 use crate::http::handlers::{
     contact_fields, contact_imports, contact_lists, contacts, dashboard, email_verifications, password_confirmations,
-    passwords, registrations, sessions, settings, unsubscribe,
+    passwords, placeholders, registrations, sessions, settings, signatures, template_folders, templates, unsubscribe,
 };
 use crate::http::middleware::ensure_team_membership;
 
@@ -91,6 +91,25 @@ pub fn routes(route: &mut Router) {
             route.delete("/lists/{list}", contact_lists::destroy);
             route.post("/lists/{list}/contacts", contact_lists::attach_contacts);
             route.delete("/lists/{list}/contacts/{contact}", contact_lists::detach_contact);
+
+            route.get("/templates", templates::index);
+            route.post("/templates", templates::store);
+            route.get("/templates/{template}", templates::show);
+            route.patch("/templates/{template}", templates::update);
+            route.delete("/templates/{template}", templates::destroy);
+
+            route.post("/folders", template_folders::store);
+            route.patch("/folders/{folder}", template_folders::update);
+            route.delete("/folders/{folder}", template_folders::destroy);
+
+            route.get("/signatures", signatures::index);
+            route.post("/signatures", signatures::store);
+            route.patch("/signatures/{signature}", signatures::update);
+            route.delete("/signatures/{signature}", signatures::destroy);
+
+            route.post("/templates/{template}/placeholders", placeholders::store);
+            route.patch("/placeholders/{placeholder}", placeholders::update);
+            route.delete("/placeholders/{placeholder}", placeholders::destroy);
         });
 
     route.fallback(async || laravel::abort(404));

@@ -1,5 +1,5 @@
 use laravel::db::Condition;
-use laravel::model::model;
+use laravel::model::{HasMany, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +36,9 @@ pub struct TemplateFolder {
     pub name: String,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
+
+    #[has_many(foreign_key = "folder_id")]
+    pub templates: HasMany<EmailTemplate>,
 }
 
 impl TemplateFolder {
