@@ -1,3 +1,4 @@
+pub mod merge_fields;
 pub mod passwords;
 pub mod registration;
 pub mod scoped;

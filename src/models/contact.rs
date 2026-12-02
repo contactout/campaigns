@@ -119,6 +119,7 @@ pub struct ContactField {
     pub user_id: Option<i64>,
     pub name: String,
     #[default]
+    #[column("type")]
     #[serde(rename = "type")]
     pub kind: PlaceholderType,
     pub fallback: Option<String>,
