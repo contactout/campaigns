@@ -29,7 +29,7 @@ helpers the frontend imported).
 - Commits: one per area, message says what now works and the test result. No AI attribution.
 
 ## Building (Boat sandbox, never on ai-om)
-- Your sandbox id is given in your task. Push the worktree with `boat push <id> <worktree> /home/user/app`
+- Your sandbox id is given in your task. Push the worktree with `boat push <id> <worktree> --to /home/user/app`
   (tracked + untracked, honours .gitignore), then `boat exec <id> -- bash -lc 'cd /home/user/app && cargo test'`.
   `boat exec` output is JSON (`stdout`, `stderr`, `exitCode`). Long runs: write to a log file in the sandbox.
 - First time: `cp .env.example .env && cargo run -q -- key:generate`.
