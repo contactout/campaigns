@@ -1,8 +1,8 @@
 #![allow(dead_code)]
 
 use app::models::{
-    Campaign, CampaignEmail, CampaignStep, Contact, ContactIdentity, ContactIdentityType, EmailStatus,
-    MailerConnection, MailerConnectionStatus, MailerType, Recipient, Team,
+    Campaign, CampaignEmail, CampaignStatus, CampaignStep, Contact, ContactIdentity, ContactIdentityType, EmailStatus,
+    MailerConnection, MailerConnectionStatus, MailerType, Recipient, RecipientStatus, Team,
 };
 use app::services::mail::{
     CampaignMessage, GmailApi, GmailMessage, GmailPage, GmailSent, MailError, SmtpSender, SmtpVerifier,
@@ -273,4 +273,113 @@ impl SmtpVerifier for FakeVerifier {
             None => Ok(()),
         }
     }
+}
+
+/// An active connection that reads and sends as sender@example.com, a campaign running through it,
+/// and the email it sent to ada@example.com.
+pub struct SentEmail {
+    pub team: Team,
+    pub connection: MailerConnection,
+    pub campaign: Campaign,
+    pub step: CampaignStep,
+    pub contact: Contact,
+    pub recipient: Recipient,
+    pub email: CampaignEmail,
+}
+
+pub async fn sent_email() -> laravel::Result<SentEmail> {
+    let team = Team::factory().create().await?;
+
+    let connection = connection(
+        &team,
+        MailerType::Smtp,
+        json!({
+            "host": "smtp.example.com",
+            "port": 587,
+            "username": "mailer-user",
+            "password": "secret",
+            "encryption": "tls",
+            "from_email": "sender@example.com",
+            "from_name": "Sender",
+            "email": "sender@example.com",
+            "imap_host": "imap.example.com",
+            "imap_port": 993,
+            "imap_encryption": "ssl",
+            "imap_username": "mailer-user",
+            "imap_password": "imap-secret",
+        }),
+    )
+    .await?;
+
+    let campaign = create!(Campaign {
+        team_id: team.id,
+        name: "Campaign",
+        timezone: "UTC",
+        status: CampaignStatus::Active,
+        mailer_connection_id: Some(connection.id),
+        started_at: Some(laravel::now().timestamp()),
+    })
+    .await?;
+
+    let step = create!(CampaignStep {
+        campaign_id: campaign.id,
+        sequence: 1,
+        subject: "Hello",
+        body: "<p>Hi</p>",
+    })
+    .await?;
+
+    let contact = create!(Contact {
+        team_id: team.id,
+        name: "Ada Lovelace",
+    })
+    .await?;
+
+    create!(ContactIdentity {
+        team_id: team.id,
+        contact_id: contact.id,
+        identity_type: ContactIdentityType::Email,
+        normalized_value: "ada@example.com",
+    })
+    .await?;
+
+    let recipient = create!(Recipient {
+        campaign_id: campaign.id,
+        contact_id: contact.id,
+        status: RecipientStatus::Active,
+    })
+    .await?;
+
+    let email = sent(&campaign, &step, &recipient, &connection, "sent-message-id@example.com").await?;
+
+    Ok(SentEmail {
+        team,
+        connection,
+        campaign,
+        step,
+        contact,
+        recipient,
+        email,
+    })
+}
+
+/// A sent email of the step to the recipient through the connection.
+pub async fn sent(
+    campaign: &Campaign,
+    step: &CampaignStep,
+    recipient: &Recipient,
+    connection: &MailerConnection,
+    message_id: &str,
+) -> laravel::Result<CampaignEmail> {
+    create!(CampaignEmail {
+        campaign_id: campaign.id,
+        campaign_step_id: step.id,
+        recipient_id: recipient.id,
+        mailer_connection_id: Some(connection.id),
+        tracker: CampaignEmail::new_tracker(),
+        message_id,
+        status: EmailStatus::Sent,
+        dispatched_at: Some(laravel::now().timestamp()),
+    })
+    .await
 }

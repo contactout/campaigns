@@ -1,6 +1,8 @@
 #![allow(dead_code)]
 
+pub mod gmail;
 pub mod mail;
+pub mod mailbox;
 
 use app::models::{Membership, Team, TeamRole, User};
 use laravel::model::{create, update};
