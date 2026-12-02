@@ -5,7 +5,9 @@ use std::ops::Deref;
 
 use laravel::routing::RouteModel;
 
-use crate::models::{CampaignStep, ContactField, ContactList, EmailTemplate, MailerConnection, TemplateFolder};
+use crate::models::{
+    CampaignStep, ContactField, ContactList, EmailTemplate, MailerConnection, TeamInvitation, TemplateFolder,
+};
 
 macro_rules! route_param {
     ($name:ident, $model:ty, $parameter:literal) => {
@@ -37,3 +39,29 @@ route_param!(FolderParam, TemplateFolder, "folder");
 route_param!(TemplateParam, EmailTemplate, "template");
 route_param!(StepParam, CampaignStep, "step");
 route_param!(MailerConnectionParam, MailerConnection, "mailerConnection");
+
+/// A team invitation, found by its secret `code` rather than its id, so `/invitations/{invitation}`
+/// links can't be guessed.
+#[derive(Clone, Debug)]
+pub struct InvitationParam(pub TeamInvitation);
+
+impl Deref for InvitationParam {
+    type Target = TeamInvitation;
+
+    fn deref(&self) -> &TeamInvitation {
+        &self.0
+    }
+}
+
+impl RouteModel for InvitationParam {
+    const PARAMETER: &'static str = "invitation";
+    type Key = String;
+
+    async fn find(code: String) -> laravel::Result<Option<Self>> {
+        Ok(TeamInvitation::query()
+            .filter(TeamInvitation::code.eq(code))
+            .first()
+            .await?
+            .map(InvitationParam))
+    }
+}

@@ -6,7 +6,8 @@ use laravel::prelude::*;
 use crate::http::handlers::password_confirmations::require_password;
 use crate::http::handlers::{
     contact_fields, contact_imports, contact_lists, contacts, dashboard, email_verifications, password_confirmations,
-    passwords, placeholders, registrations, sessions, settings, signatures, template_folders, templates, unsubscribe,
+    passwords, placeholders, registrations, sessions, settings, signatures, team_invitations, team_members, teams,
+    template_folders, templates, unsubscribe,
 };
 use crate::http::middleware::ensure_team_membership;
 
@@ -42,6 +43,9 @@ pub fn routes(route: &mut Router) {
         route.post("/user/confirm-password", password_confirmations::store);
         route.get("/user/confirmed-password-status", password_confirmations::show);
 
+        route.post("/invitations/{invitation}/accept", team_invitations::accept);
+        route.delete("/invitations/{invitation}", team_invitations::decline);
+
         route.redirect("/settings", "/settings/profile");
         route.get("/settings/profile", settings::edit_profile);
         route.patch("/settings/profile", settings::update_profile);
@@ -59,6 +63,26 @@ pub fn routes(route: &mut Router) {
                 .put("/settings/password", settings::update_password)
                 .middleware(Throttle::per_minute(6).bucket("password-update"));
             route.get("/settings/appearance", settings::edit_appearance);
+
+            route.get("/settings/teams", teams::index);
+            route.post("/settings/teams", teams::store);
+
+            route.middleware(ensure_team_membership).group(|route| {
+                route.get("/settings/teams/{team}", teams::edit);
+                route.patch("/settings/teams/{team}", teams::update);
+                route.delete("/settings/teams/{team}", teams::destroy);
+                route.post("/settings/teams/{team}/switch", teams::switch);
+                route.delete("/settings/teams/{team}/leave", teams::leave);
+
+                route.patch("/settings/teams/{team}/members/{user}", team_members::update);
+                route.delete("/settings/teams/{team}/members/{user}", team_members::destroy);
+
+                route.post("/settings/teams/{team}/invitations", team_invitations::store);
+                route.delete(
+                    "/settings/teams/{team}/invitations/{invitation}",
+                    team_invitations::destroy,
+                );
+            });
         });
 
     route.middleware(ValidateSignature).group(|route| {

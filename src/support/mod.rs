@@ -5,5 +5,6 @@ pub mod passwords;
 pub mod registration;
 pub mod scoped;
 pub mod suppression;
+pub mod team_name;
 pub mod teams;
 pub mod toast;

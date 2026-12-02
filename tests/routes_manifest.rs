@@ -5,21 +5,8 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 const PENDING: &[&str] = &[
-    "invitations.decline",
-    "invitations.accept",
     "mailer-connections.oauth.google.callback",
     "mailer-connections.oauth.microsoft.callback",
-    "teams.index",
-    "teams.store",
-    "teams.edit",
-    "teams.update",
-    "teams.destroy",
-    "teams.invitations.store",
-    "teams.invitations.destroy",
-    "teams.leave",
-    "teams.members.update",
-    "teams.members.destroy",
-    "teams.switch",
     "tracking.click",
     "tracking.open",
     "unsubscribe.done",
