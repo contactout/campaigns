@@ -31,7 +31,9 @@ helpers the frontend imported).
 ## Building (Boat sandbox, never on ai-om)
 - Your sandbox id is given in your task. Push the worktree with `boat push <id> <worktree> --to /home/user/app`
   (tracked + untracked, honours .gitignore), then `boat exec <id> -- bash -lc 'cd /home/user/app && cargo test'`.
-  `boat exec` output is JSON (`stdout`, `stderr`, `exitCode`). Long runs: write to a log file in the sandbox.
+  `boat exec` output is JSON (`stdout`, `stderr`, `exitCode`). Its default timeout is 30 s, so always pass
+  `--timeout 1800` for cargo (a cold build is several minutes), e.g.
+  `boat exec --timeout 1800 <id> -- bash -lc 'cd /home/user/app && cargo test > /tmp/t.log 2>&1; echo EXIT=$?; tail -40 /tmp/t.log'`.
 - First time: `cp .env.example .env && cargo run -q -- key:generate`.
 - Gate before every commit: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`.
 - Rust 1.100 and mysql-server/sqlite3 are installed; Docker is available.
