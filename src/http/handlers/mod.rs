@@ -1,3 +1,7 @@
+pub mod contact_fields;
+pub mod contact_imports;
+pub mod contact_lists;
+pub mod contacts;
 pub mod dashboard;
 pub mod email_verifications;
 pub mod invitations;

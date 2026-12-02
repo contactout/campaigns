@@ -72,10 +72,25 @@ pub struct Placeholder {
     pub name: String,
     pub fallback: Option<String>,
     #[default]
+    #[column("type")]
     #[serde(rename = "type")]
     pub kind: PlaceholderType,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
+}
+
+impl PlaceholderType {
+    pub fn value(self) -> &'static str {
+        match self {
+            Self::Text => "Text",
+            Self::Number => "Number",
+            Self::Date => "Date",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        self.value()
+    }
 }
 
 impl Placeholder {

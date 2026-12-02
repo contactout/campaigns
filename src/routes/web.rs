@@ -5,7 +5,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::password_confirmations::require_password;
 use crate::http::handlers::{
-    dashboard, email_verifications, password_confirmations, passwords, registrations, sessions, settings, unsubscribe,
+    contact_fields, contact_imports, contact_lists, contacts, dashboard, email_verifications, password_confirmations,
+    passwords, registrations, sessions, settings, unsubscribe,
 };
 use crate::http::middleware::ensure_team_membership;
 
@@ -71,6 +72,25 @@ pub fn routes(route: &mut Router) {
         .middleware(ensure_team_membership)
         .group(|route| {
             route.get("/dashboard", dashboard::show);
+
+            route.get("/contacts", contacts::index);
+            route.post("/contacts", contacts::store);
+            route.post("/contacts/imports", contact_imports::store);
+            route.get("/contacts/{contact}", contacts::show);
+            route.patch("/contacts/{contact}", contacts::update);
+            route.patch("/contacts/{contact}/cell", contacts::cell);
+            route.patch("/contacts/{contact}/property", contacts::property);
+            route.delete("/contacts/{contact}", contacts::destroy);
+
+            route.post("/contact-fields", contact_fields::store);
+            route.patch("/contact-fields/{field}", contact_fields::update);
+            route.delete("/contact-fields/{field}", contact_fields::destroy);
+
+            route.post("/lists", contact_lists::store);
+            route.patch("/lists/{list}", contact_lists::update);
+            route.delete("/lists/{list}", contact_lists::destroy);
+            route.post("/lists/{list}/contacts", contact_lists::attach_contacts);
+            route.delete("/lists/{list}/contacts/{contact}", contact_lists::detach_contact);
         });
 
     route.fallback(async || laravel::abort(404));

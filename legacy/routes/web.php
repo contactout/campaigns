@@ -12,7 +12,6 @@ Route::prefix('{current_team}')
     ->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
 
-        require __DIR__.'/contacts.php';
         require __DIR__.'/campaigns.php';
         require __DIR__.'/templates.php';
         require __DIR__.'/mailer-connections.php';
