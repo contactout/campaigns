@@ -1,5 +1,6 @@
 mod support;
 
+use app::jobs::SeedCampaignEmails;
 use app::models::{
     Campaign, CampaignEmail, CampaignStatus, CampaignStep, Contact, EmailStatus, Recipient, RecipientStatus, Team,
 };
@@ -304,6 +305,118 @@ async fn a_recipient_who_joined_late_is_counted_from_when_they_joined(app: Appli
         "2026-01-12T15:00:00Z"
     );
     assert_eq!(scheduled_at(&window).await?, "2026-01-12T09:00:00Z");
+
+    Ok(())
+}
+
+async fn another_recipient(window: &Window, status: RecipientStatus) -> laravel::Result<Recipient> {
+    let contact = create!(Contact {
+        team_id: window.campaign.team_id,
+        name: "Grace"
+    })
+    .await?;
+
+    create!(Recipient {
+        campaign_id: window.campaign.id,
+        contact_id: contact.id,
+        status: status,
+    })
+    .await
+}
+
+#[laravel::test]
+async fn first_step_emails_are_scheduled_for_active_and_pending_recipients(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-01-01T00:00:00Z".parse::<Timestamp>().unwrap());
+
+    let window = window_campaign(json!({}), "2026-01-01T00:00:00Z", None, nine()).await?;
+
+    another_recipient(&window, RecipientStatus::Active).await?;
+    another_recipient(&window, RecipientStatus::Pending).await?;
+    // A completed recipient must not be seeded.
+    another_recipient(&window, RecipientStatus::Completed).await?;
+
+    assert_eq!(CampaignStepScheduler::schedule_first_steps(&window.campaign).await?, 3);
+
+    let emails = CampaignEmail::query().get().await?;
+
+    assert_eq!(emails.len(), 3);
+    assert!(emails.iter().all(|email| email.status == EmailStatus::Scheduled));
+    assert!(
+        emails
+            .iter()
+            .all(|email| email.scheduled_at.unwrap().to_string() == "2026-01-01T09:00:00Z")
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_seed_job_schedules_the_first_steps(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-01-01T00:00:00Z".parse::<Timestamp>().unwrap());
+
+    let window = window_campaign(json!({}), "2026-01-01T00:00:00Z", None, nine()).await?;
+
+    app.job(SeedCampaignEmails {
+        campaign: window.campaign.clone(),
+    })
+    .await
+    .assert_succeeded();
+
+    assert_eq!(scheduled_at(&window).await?, "2026-01-01T09:00:00Z");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn later_steps_of_a_late_joining_recipient_stay_offset_from_their_join_date(
+    app: Application,
+) -> laravel::Result<()> {
+    app.travel_to("2026-01-10T08:00:00Z".parse::<Timestamp>().unwrap());
+
+    let window = window_campaign(json!({}), "2026-01-01T00:00:00Z", None, nine()).await?;
+    let second = create!(CampaignStep {
+        campaign_id: window.campaign.id,
+        sequence: 2,
+        body: "<p>Again</p>",
+        day: Some(3),
+        time: Some(nine()),
+    })
+    .await?;
+
+    CampaignStepScheduler::schedule_first_steps(&window.campaign).await?;
+
+    let first = CampaignEmail::query().sole().await?;
+
+    assert_eq!(first.scheduled_at.unwrap().to_string(), "2026-01-10T09:00:00Z");
+
+    CampaignStepScheduler::schedule_next_step(&first).await?;
+
+    let next = CampaignEmail::query()
+        .filter(CampaignEmail::campaign_step_id.eq(second.id))
+        .sole()
+        .await?;
+
+    assert_eq!(next.scheduled_at.unwrap().to_string(), "2026-01-13T09:00:00Z");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_recipient_added_before_the_campaign_started_is_scheduled_from_the_campaign_start(
+    app: Application,
+) -> laravel::Result<()> {
+    app.travel_to("2026-01-05T08:00:00Z".parse::<Timestamp>().unwrap());
+
+    let mut window = window_campaign(json!({}), "2026-01-05T00:00:00Z", None, nine()).await?;
+
+    // The recipient joined while the campaign was still a draft. Counting from the join date instead
+    // of the start would land on 2026-01-01.
+    update!(window.recipient {
+        created_at: Some("2026-01-01T09:00:00Z".parse::<Timestamp>().unwrap())
+    })
+    .await?;
+
+    assert_eq!(scheduled_at(&window).await?, "2026-01-05T09:00:00Z");
 
     Ok(())
 }
