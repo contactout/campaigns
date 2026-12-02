@@ -31,7 +31,8 @@ impl TeamInvitation {
     }
 
     pub fn is_expired(&self) -> bool {
-        self.expires_at.is_some_and(|expires_at| expires_at < laravel::now().timestamp())
+        self.expires_at
+            .is_some_and(|expires_at| expires_at < laravel::now().timestamp())
     }
 
     pub fn is_pending(&self) -> bool {

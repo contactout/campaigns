@@ -171,3 +171,29 @@ impl TeamFactory {
         })
     }
 }
+
+/// The team named by the `{current_team}` prefix of every team page, found by slug, leaving out
+/// deleted teams. Handlers take it as `Bound(team): Bound<CurrentTeam>`...
+#[derive(Clone, Debug)]
+pub struct CurrentTeam(pub Team);
+
+impl std::ops::Deref for CurrentTeam {
+    type Target = Team;
+
+    fn deref(&self) -> &Team {
+        &self.0
+    }
+}
+
+impl laravel::routing::RouteModel for CurrentTeam {
+    const PARAMETER: &'static str = "current_team";
+    type Key = String;
+
+    async fn find(slug: String) -> laravel::Result<Option<Self>> {
+        Ok(Team::query()
+            .filter(Team::slug.eq(slug) & Team::is_active())
+            .first()
+            .await?
+            .map(CurrentTeam))
+    }
+}

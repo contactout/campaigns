@@ -51,5 +51,5 @@ async fn urls_signed_by_php_still_verify(app: Application) {
     let path = fixture["signed_path"].as_str().unwrap();
 
     app.get(path).await.assert_not_found();
-    app.get(&path.replace("/42?", "/43?")).await.assert_forbidden();
+    app.get(path.replace("/42?", "/43?")).await.assert_forbidden();
 }

@@ -1,22 +1,19 @@
 import inertia from '@inertiajs/vite';
-import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import { routesPlugin } from './resources/routes/generate.mjs';
 
 export default defineConfig({
     plugins: lazyPlugins(() => [
+        routesPlugin(),
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
-            refresh: true,
-            fonts: [
-                bunny('Inter', {
-                    weights: [400, 500, 600, 700],
-                }),
-            ],
+            refresh: ['resources/views/**'],
+            // The Rust server uses HTTP by default.
+            detectTls: false,
         }),
         inertia(),
         react(),
@@ -24,13 +21,13 @@ export default defineConfig({
             presets: [reactCompilerPreset()],
         }),
         tailwindcss(),
-        wayfinder({
-            formVariants: true,
-        }),
     ]),
     server: {
         watch: {
             ignored: [
+                '**/storage/**',
+                '**/target/**',
+                '**/legacy/**',
                 '**/.agents/**',
                 '**/.claude/**',
                 '**/.cursor/**',
@@ -42,6 +39,9 @@ export default defineConfig({
     lint: {
         ignorePatterns: [
             'vendor/**',
+            'legacy/**',
+            'target/**',
+            'storage/**',
             'node_modules/**',
             'docs-site/**',
             'public/**',

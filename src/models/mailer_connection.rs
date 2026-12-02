@@ -44,10 +44,7 @@ pub struct MailerConnection {
 
 impl MailerConnection {
     pub fn settings(&self) -> ConnectionSettings {
-        self.smtp_setting
-            .as_deref()
-            .cloned()
-            .unwrap_or_default()
+        self.smtp_setting.as_deref().cloned().unwrap_or_default()
     }
 
     pub fn setting(&self, key: &str) -> Option<String> {
@@ -66,6 +63,20 @@ impl MailerConnection {
 
     pub fn needs_attention(&self) -> bool {
         self.display_status() != MailerConnectionDisplayStatus::Verified
+    }
+
+    /// The connection as the campaign and dashboard pages list it.
+    pub fn option_payload(&self) -> serde_json::Value {
+        let display = self.display_status();
+
+        serde_json::json!({
+            "id": self.id,
+            "name": self.name,
+            "status": self.status,
+            "status_label": self.status.label(),
+            "display_status": display,
+            "display_status_label": display.label(),
+        })
     }
 }
 
@@ -95,6 +106,17 @@ pub enum MailerConnectionStatus {
     Disconnected,
 }
 
+impl MailerConnectionStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Pending => "Pending",
+            Self::Active => "Active",
+            Self::Deactivated => "Deactivated",
+            Self::Disconnected => "Disconnected",
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub enum MailerConnectionDisplayStatus {
     Verified,
@@ -105,6 +127,16 @@ pub enum MailerConnectionDisplayStatus {
 }
 
 impl MailerConnectionDisplayStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Verified => "Verified",
+            Self::Failed => "Failed",
+            Self::Pending => "Pending",
+            Self::Deactivated => "Deactivated",
+            Self::Disconnected => "Disconnected",
+        }
+    }
+
     pub fn derive(status: MailerConnectionStatus, has_exception: bool) -> Self {
         if has_exception {
             return Self::Failed;

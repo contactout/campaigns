@@ -2,7 +2,7 @@ use laravel::auth::Auth;
 use laravel::http::{Next, Request, Response, middleware};
 use laravel::model::update;
 
-use crate::models::{Team, TeamRole, User};
+use crate::models::{CurrentTeam, Team, TeamRole, User};
 
 /// Lets members of the `{current_team}` or `{team}` in the URL through, switching their current team
 /// to it, and answers `403` to everyone else...
@@ -32,15 +32,18 @@ async fn authorize(auth: Auth<User>, request: &Request, minimum: Option<TeamRole
     };
 
     let is_current_team_route = request.route("current_team").is_some();
-    let parameter = if is_current_team_route { "current_team" } else { "team" };
 
-    let Ok(team) = request.model::<Team>(parameter).await else {
-        laravel::abort!(403);
+    let team: Team = if is_current_team_route {
+        match request.model::<CurrentTeam>("current_team").await {
+            Ok(team) => team.0,
+            Err(_) => laravel::abort!(403),
+        }
+    } else {
+        match request.model::<Team>("team").await {
+            Ok(team) if team.deleted_at.is_none() => team,
+            _ => laravel::abort!(403),
+        }
     };
-
-    if team.deleted_at.is_some() {
-        laravel::abort!(403);
-    }
 
     let Some(role) = user.team_role(&team).await? else {
         laravel::abort!(403);
@@ -51,7 +54,10 @@ async fn authorize(auth: Auth<User>, request: &Request, minimum: Option<TeamRole
     }
 
     if is_current_team_route && !user.is_current_team(&team) {
-        update!(user { current_team_id: Some(team.id) }).await?;
+        update!(user {
+            current_team_id: Some(team.id)
+        })
+        .await?;
     }
 
     Ok(())

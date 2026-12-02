@@ -31,7 +31,5 @@ pub async fn allows(invitation_code: Option<&str>, email: Option<&str>) -> larav
         .first()
         .await?;
 
-    Ok(invitation.is_some_and(|invitation| {
-        email.is_none_or(|email| invitation.email.eq_ignore_ascii_case(email))
-    }))
+    Ok(invitation.is_some_and(|invitation| email.is_none_or(|email| invitation.email.eq_ignore_ascii_case(email))))
 }
