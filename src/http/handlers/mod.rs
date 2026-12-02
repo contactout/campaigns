@@ -19,4 +19,5 @@ pub mod team_members;
 pub mod teams;
 pub mod template_folders;
 pub mod templates;
+pub mod tracking;
 pub mod unsubscribe;

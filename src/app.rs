@@ -10,7 +10,7 @@ use crate::routes;
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_services(|app| {
-            app.instance_as(crate::services::mail::unavailable());
+            app.instance_as(crate::services::gateway::live());
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))
         .with_schema(laravel::db::schema!("database/schema"))

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::actions::mailer_connections::create_oauth_connection;
 use crate::http::handlers::mailer_connections::index;
 use crate::models::{CurrentTeam, Team, User};
-use crate::services::mail::{MailerGateway, OAuthProvider};
+use crate::services::gateway::{MailerGateway, OAuthProvider};
 use crate::support::toast;
 
 const SESSION_KEY: &str = "mailer_oauth";

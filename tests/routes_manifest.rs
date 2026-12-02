@@ -5,11 +5,6 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 const PENDING: &[&str] = &[
-    "tracking.click",
-    "tracking.open",
-    "unsubscribe.done",
-    "unsubscribe.show",
-    "unsubscribe.store",
     "campaigns.index",
     "campaigns.store",
     "campaigns.show",

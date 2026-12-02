@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated, RequireVerifiedEmail};
-use laravel::http::middleware::{Throttle, ValidateSignature};
+use laravel::http::middleware::{PreventRequestForgery, Throttle, ValidateSignature};
 use laravel::inertia;
 use laravel::prelude::*;
 
@@ -7,7 +7,7 @@ use crate::http::handlers::password_confirmations::require_password;
 use crate::http::handlers::{
     contact_fields, contact_imports, contact_lists, contacts, dashboard, email_verifications, mailer_connection_oauth,
     mailer_connections, password_confirmations, passwords, placeholders, registrations, sessions, settings, signatures,
-    team_invitations, team_members, teams, template_folders, templates, unsubscribe,
+    team_invitations, team_members, teams, template_folders, templates, tracking, unsubscribe,
 };
 use crate::http::middleware::ensure_team_membership;
 
@@ -88,8 +88,19 @@ pub fn routes(route: &mut Router) {
             });
         });
 
+    // Public routes: mail clients hit the tracking URLs, and unsubscribe links are validated by a
+    // signed URL rather than a session.
+    route.get("/t/o/{campaign_email:tracker}", tracking::open);
+    route.get("/t/c/{tracked_link}", tracking::click);
+    route.get("/unsubscribe/done", unsubscribe::done);
+
     route.middleware(ValidateSignature).group(|route| {
         route.get("/unsubscribe/{recipient}", unsubscribe::show);
+        // Mail providers POST RFC 8058 one-click unsubscribes without a CSRF token; the signed URL
+        // protects the route instead.
+        route
+            .post("/unsubscribe/{recipient}", unsubscribe::store)
+            .without_middleware::<PreventRequestForgery>();
     });
 
     route

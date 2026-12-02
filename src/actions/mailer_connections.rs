@@ -3,7 +3,7 @@ use laravel::model::create;
 use serde_json::{Value, json};
 
 use crate::models::{ConnectionSettings, MailerConnection, MailerConnectionStatus, MailerType, Signature, Team, User};
-use crate::services::mail::{MailerGateway, OAuthTokens};
+use crate::services::gateway::{MailerGateway, OAuthTokens};
 
 /// What the connection form submits besides the settings.
 #[derive(Clone, Debug)]

@@ -3,3 +3,4 @@ pub mod contacts;
 pub mod mailer_connections;
 pub mod teams;
 pub mod templates;
+pub mod tracking;

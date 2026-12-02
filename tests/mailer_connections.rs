@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use app::models::{
     ConnectionSettings, MailerConnection, MailerConnectionStatus, MailerType, Signature, Team, TeamRole, User,
 };
-use app::services::mail::{MailerGateway, OAuthProvider, OAuthTokens, ProviderFailure};
+use app::services::gateway::{MailerGateway, OAuthProvider, OAuthTokens, ProviderFailure};
 use async_trait::async_trait;
 use laravel::db;
 use laravel::model::create;

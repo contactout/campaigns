@@ -9,7 +9,7 @@ use crate::actions::mailer_connections::{
 };
 use crate::http::params::MailerConnectionParam;
 use crate::models::{ConnectionSettings, CurrentTeam, MailerConnection, MailerConnectionStatus, Signature, User};
-use crate::services::mail::{MailerGateway, OAuthProvider};
+use crate::services::gateway::{MailerGateway, OAuthProvider};
 use crate::support::scoped::TeamScoped;
 use crate::support::toast;
 
