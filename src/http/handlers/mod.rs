@@ -6,4 +6,5 @@ pub mod passwords;
 pub mod registrations;
 pub mod sessions;
 pub mod settings;
+pub mod tracking;
 pub mod unsubscribe;
