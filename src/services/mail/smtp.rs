@@ -1,4 +1,3 @@
-use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -13,6 +12,7 @@ use tokio::net::TcpStream;
 
 use super::failure::SMTP_RCPT_EXPECTED;
 use super::mailer::{CampaignMailer, OutgoingMail};
+use super::tls;
 use super::{CampaignMessage, MailError, SendResult, build_message};
 use crate::models::MailerConnection;
 
@@ -301,7 +301,7 @@ impl SmtpVerifier for NativeSmtpVerifier {
             let name =
                 rustls::pki_types::ServerName::try_from(host.clone()).map_err(|error| refused(error.to_string()))?;
 
-            let stream = tokio::time::timeout(CONNECT_TIMEOUT, tls_connector()?.connect(name, socket))
+            let stream = tokio::time::timeout(CONNECT_TIMEOUT, tls::connector()?.connect(name, socket))
                 .await
                 .map_err(|_| refused("Connection timed out".to_owned()))?
                 .map_err(|error| refused(describe(&error)))?;
@@ -329,19 +329,6 @@ async fn greeting<S: AsyncRead + Unpin>(mut stream: S) -> bool {
         Ok(Ok(read)) => read > 0 && buffer[0] == b'2',
         _ => false,
     }
-}
-
-fn tls_connector() -> Result<tokio_rustls::TlsConnector, MailError> {
-    let mut roots = rustls::RootCertStore::empty();
-    roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-
-    let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
-        .with_safe_default_protocol_versions()
-        .map_err(|error| MailError::runtime(error.to_string()))?
-        .with_root_certificates(roots)
-        .with_no_client_auth();
-
-    Ok(tokio_rustls::TlsConnector::from(Arc::new(config)))
 }
 
 /// An I/O error without the OS error number PHP never shows.

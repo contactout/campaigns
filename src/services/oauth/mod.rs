@@ -50,7 +50,7 @@ pub(crate) fn expires_at(expires_in: Option<&Value>) -> String {
 }
 
 /// A timestamp the way PHP's `toIso8601String` writes it.
-pub(crate) fn iso8601(timestamp: Timestamp) -> String {
+pub fn iso8601(timestamp: Timestamp) -> String {
     timestamp.strftime("%Y-%m-%dT%H:%M:%S+00:00").to_string()
 }
 
