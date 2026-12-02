@@ -4,24 +4,7 @@
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-const PENDING: &[&str] = &[
-    "campaigns.index",
-    "campaigns.store",
-    "campaigns.show",
-    "campaigns.update",
-    "campaigns.destroy",
-    "campaigns.archive",
-    "campaigns.duplicate",
-    "campaigns.recipients.store",
-    "campaigns.recipients.bulk-destroy",
-    "campaigns.recipients.destroy",
-    "campaigns.start",
-    "campaigns.steps.store",
-    "campaigns.steps.reorder",
-    "campaigns.steps.update",
-    "campaigns.steps.destroy",
-    "campaigns.stop",
-];
+const PENDING: &[&str] = &[];
 
 #[laravel::test]
 async fn every_manifest_route_is_registered(app: Application) {

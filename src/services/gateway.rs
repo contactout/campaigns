@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
+use crate::actions::campaigns::resume_deferred_emails;
 use crate::models::{MailerConnection, MailerType};
 use crate::services::mail::{MailError, verify_connection};
 use crate::services::oauth::{google, microsoft};
@@ -132,10 +133,8 @@ impl MailerGateway for Live {
         verify_connection(connection).await.map_err(ProviderFailure::from)
     }
 
-    /// Resuming deferred campaign emails belongs to the campaigns area, which holds the sending
-    /// window and the deferral marker; until it lands nothing is resumed.
-    async fn resume_deferred_emails(&self, _connection: &MailerConnection) -> laravel::Result<u64> {
-        Ok(0)
+    async fn resume_deferred_emails(&self, connection: &MailerConnection) -> laravel::Result<u64> {
+        resume_deferred_emails(connection).await
     }
 }
 

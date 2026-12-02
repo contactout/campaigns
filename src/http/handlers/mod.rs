@@ -1,3 +1,6 @@
+pub mod campaign_recipients;
+pub mod campaign_steps;
+pub mod campaigns;
 pub mod contact_fields;
 pub mod contact_imports;
 pub mod contact_lists;

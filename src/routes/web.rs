@@ -5,9 +5,10 @@ use laravel::prelude::*;
 
 use crate::http::handlers::password_confirmations::require_password;
 use crate::http::handlers::{
-    contact_fields, contact_imports, contact_lists, contacts, dashboard, email_verifications, mailer_connection_oauth,
-    mailer_connections, password_confirmations, passwords, placeholders, registrations, sessions, settings, signatures,
-    team_invitations, team_members, teams, template_folders, templates, tracking, unsubscribe,
+    campaign_recipients, campaign_steps, campaigns, contact_fields, contact_imports, contact_lists, contacts,
+    dashboard, email_verifications, mailer_connection_oauth, mailer_connections, password_confirmations, passwords,
+    placeholders, registrations, sessions, settings, signatures, team_invitations, team_members, teams,
+    template_folders, templates, tracking, unsubscribe,
 };
 use crate::http::middleware::ensure_team_membership;
 
@@ -110,6 +111,31 @@ pub fn routes(route: &mut Router) {
         .middleware(ensure_team_membership)
         .group(|route| {
             route.get("/dashboard", dashboard::show);
+
+            route.get("/campaigns", campaigns::index);
+            route.post("/campaigns", campaigns::store);
+            route.get("/campaigns/{campaign}", campaigns::show);
+            route.patch("/campaigns/{campaign}", campaigns::update);
+            route.delete("/campaigns/{campaign}", campaigns::destroy);
+            route.post("/campaigns/{campaign}/start", campaigns::start);
+            route.post("/campaigns/{campaign}/stop", campaigns::stop);
+            route.post("/campaigns/{campaign}/archive", campaigns::archive);
+            route.post("/campaigns/{campaign}/duplicate", campaigns::duplicate);
+
+            route.post("/campaigns/{campaign}/recipients", campaign_recipients::store);
+            route.post(
+                "/campaigns/{campaign}/recipients/bulk-destroy",
+                campaign_recipients::bulk_destroy,
+            );
+            route.delete(
+                "/campaigns/{campaign}/recipients/{recipient}",
+                campaign_recipients::destroy,
+            );
+
+            route.post("/campaigns/{campaign}/steps", campaign_steps::store);
+            route.post("/campaigns/{campaign}/steps/reorder", campaign_steps::reorder);
+            route.patch("/campaigns/{campaign}/steps/{step}", campaign_steps::update);
+            route.delete("/campaigns/{campaign}/steps/{step}", campaign_steps::destroy);
 
             route.get("/contacts", contacts::index);
             route.post("/contacts", contacts::store);

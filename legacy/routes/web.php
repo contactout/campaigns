@@ -10,8 +10,6 @@ Route::prefix('{current_team}')
     ->middleware(['auth', 'verified', EnsureTeamMembership::class])
     ->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
-
-        require __DIR__.'/campaigns.php';
     });
 
 require __DIR__.'/tracking.php';
