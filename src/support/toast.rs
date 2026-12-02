@@ -10,6 +10,6 @@ pub fn error(message: impl Into<String>) -> laravel::Result<()> {
     flash("error", message)
 }
 
-fn flash(kind: &str, message: impl Into<String>) -> laravel::Result<()> {
+pub fn flash(kind: &str, message: impl Into<String>) -> laravel::Result<()> {
     inertia::flash("toast", json!({ "type": kind, "message": message.into() }))
 }

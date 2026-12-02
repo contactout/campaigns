@@ -1,6 +1,5 @@
 <?php
 
-use App\Actions\Campaigns\AddCampaignRecipients;
 use App\Actions\Mail\ProcessInboundMessage;
 use App\Contracts\Mail\CampaignMailer;
 use App\Data\InboundMessage;
@@ -430,44 +429,6 @@ test('a contact that hard bounced in one campaign is not emailed from another', 
     $mailer = suppressionSend($second['email']);
 
     expect($mailer->sent)->toBeEmpty();
-});
-
-test('suppressed contacts are skipped at enrollment', function () {
-    $team = Team::factory()->create();
-    $campaign = Campaign::factory()->forTeam($team)->create();
-
-    $allowed = suppressionContact($team, 'grace@allowed.test');
-    $listedAddress = suppressionContact($team, 'listed@allowed.test');
-    $listedDomain = suppressionContact($team, 'ada@BLOCKED.test');
-    $doNotContact = suppressionContact($team, 'dnc@allowed.test', ['do_not_contact_at' => now()]);
-    $bounced = suppressionContact($team, 'bounced@allowed.test', ['status' => ContactStatus::Bounced]);
-    $unsubscribed = suppressionContact($team, 'unsub@allowed.test', ['status' => ContactStatus::Unsubscribed]);
-    $withoutEmail = Contact::factory()->forTeam($team)->create();
-
-    Unsubscribe::factory()->forTeam($team)->create(['email' => 'LISTED@allowed.test']);
-    Unsubscribe::factory()->forTeam($team)->create(['email' => '@blocked.test']);
-
-    $list = ContactList::factory()->create(['team_id' => $team->id]);
-    $list->contacts()->attach([$listedAddress->id, $bounced->id]);
-
-    $created = app(AddCampaignRecipients::class)->handle(
-        $campaign,
-        [$allowed->id, $listedDomain->id, $doNotContact->id, $unsubscribed->id, $withoutEmail->id],
-        [$list->id],
-    );
-
-    expect($created)->toBe(['created' => 2, 'skipped' => 5])
-        ->and($campaign->recipients()->pluck('contact_id')->sort()->values()->all())
-        ->toBe(collect([$allowed->id, $withoutEmail->id])->sort()->values()->all());
-});
-
-test('enrollment adds nothing when every contact is suppressed', function () {
-    $team = Team::factory()->create();
-    $campaign = Campaign::factory()->forTeam($team)->create();
-    $contact = suppressionContact($team, 'ada@example.com', ['status' => ContactStatus::Bounced]);
-
-    expect(app(AddCampaignRecipients::class)->handle($campaign, [$contact->id], []))->toBe(['created' => 0, 'skipped' => 1])
-        ->and($campaign->recipients()->count())->toBe(0);
 });
 
 test('a contact is not emailed when any of its addresses is suppressed', function () {

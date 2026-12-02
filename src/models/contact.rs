@@ -1,9 +1,9 @@
 use laravel::db::Condition;
-use laravel::model::{BelongsTo, HasMany, model};
+use laravel::model::{BelongsTo, BelongsToMany, HasMany, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{PlaceholderType, Team, User};
+use crate::models::{PlaceholderType, Recipient, Team, User};
 
 #[model]
 pub struct Contact {
@@ -34,6 +34,14 @@ pub struct Contact {
     pub identities: HasMany<ContactIdentity>,
     #[has_many]
     pub properties: HasMany<ContactProperty>,
+    #[has_many]
+    pub recipients: HasMany<Recipient>,
+    #[belongs_to_many(
+        table = "contact_list",
+        foreign_join_key = "contact_id",
+        related_join_key = "contact_list_id"
+    )]
+    pub lists: BelongsToMany<ContactList>,
 }
 
 impl Contact {
@@ -70,6 +78,10 @@ pub enum ContactStatus {
 }
 
 impl ContactStatus {
+    pub fn value(self) -> &'static str {
+        self.label()
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::NotContacted => "NotContacted",
@@ -119,6 +131,7 @@ pub struct ContactField {
     pub user_id: Option<i64>,
     pub name: String,
     #[default]
+    #[column("type")]
     #[serde(rename = "type")]
     pub kind: PlaceholderType,
     pub fallback: Option<String>,
@@ -158,6 +171,13 @@ pub struct ContactList {
     pub settings: Option<serde_json::Value>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
+
+    #[belongs_to_many(
+        table = "contact_list",
+        foreign_join_key = "contact_list_id",
+        related_join_key = "contact_id"
+    )]
+    pub contacts: BelongsToMany<Contact>,
 }
 
 impl ContactList {
