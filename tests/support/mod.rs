@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod mail;
+
 use app::models::{Membership, Team, TeamRole, User};
 use laravel::model::{create, update};
 
