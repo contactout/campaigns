@@ -4,8 +4,16 @@ use app::models::{
     Campaign, CampaignEmail, CampaignStep, Contact, ContactIdentity, ContactIdentityType, EmailStatus,
     MailerConnection, MailerConnectionStatus, MailerType, Recipient, Team,
 };
+use app::services::mail::{
+    CampaignMessage, GmailApi, GmailMessage, GmailPage, GmailSent, MailError, SmtpSender, SmtpVerifier,
+};
+use async_trait::async_trait;
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use laravel::Application;
 use laravel::model::create;
 use serde_json::{Value, json};
+use std::sync::{Arc, Mutex};
 
 /// Settings for an SMTP connection that sends as `from@example.com`.
 pub fn smtp_settings() -> Value {
@@ -123,4 +131,146 @@ pub fn path_of(url: &str) -> String {
 
     rest.find('/')
         .map_or_else(|| "/".to_owned(), |start| rest[start..].to_owned())
+}
+
+/// A Gmail API that records what it is asked and answers from fixed values.
+#[derive(Default)]
+pub struct FakeGmail {
+    /// The raw message and thread id of each send.
+    pub sent: Mutex<Vec<(String, Option<String>)>>,
+    pub queries: Mutex<Vec<String>>,
+    pub send_failure: Mutex<Option<MailError>>,
+    pub profile_failure: Mutex<Option<MailError>>,
+}
+
+impl FakeGmail {
+    /// Swap this fake in for the Gmail API.
+    pub fn install(app: &Application) -> Arc<Self> {
+        let fake = Arc::new(Self::default());
+
+        app.swap_as(Arc::clone(&fake) as Arc<dyn GmailApi>);
+
+        fake
+    }
+
+    /// The MIME text of the nth message sent.
+    pub fn mime(&self, index: usize) -> String {
+        let raw = self.sent.lock().unwrap()[index].0.clone();
+
+        String::from_utf8(URL_SAFE_NO_PAD.decode(raw).expect("raw is base64url")).expect("mime is text")
+    }
+}
+
+#[async_trait]
+impl GmailApi for FakeGmail {
+    async fn send_raw(&self, _access_token: &str, raw: &str, thread_id: Option<&str>) -> Result<GmailSent, MailError> {
+        self.sent
+            .lock()
+            .unwrap()
+            .push((raw.to_owned(), thread_id.map(str::to_owned)));
+
+        if let Some(error) = self.send_failure.lock().unwrap().clone() {
+            return Err(error);
+        }
+
+        Ok(GmailSent {
+            id: "msg-1".to_owned(),
+            thread_id: "thread-1".to_owned(),
+        })
+    }
+
+    async fn get_profile_email(&self, _access_token: &str) -> Result<String, MailError> {
+        if let Some(error) = self.profile_failure.lock().unwrap().clone() {
+            return Err(error);
+        }
+
+        Ok("user@gmail.com".to_owned())
+    }
+
+    async fn list_message_ids(
+        &self,
+        _access_token: &str,
+        query: &str,
+        _page_token: Option<&str>,
+        _max_results: u32,
+    ) -> Result<GmailPage, MailError> {
+        self.queries.lock().unwrap().push(query.to_owned());
+
+        Ok(GmailPage::default())
+    }
+
+    async fn get_message(&self, _access_token: &str, message_id: &str) -> Result<Option<GmailMessage>, MailError> {
+        Ok(Some(GmailMessage {
+            message_id: message_id.to_owned(),
+            ..GmailMessage::default()
+        }))
+    }
+}
+
+/// An SMTP sender that keeps the messages it is given.
+#[derive(Default)]
+pub struct FakeSmtp {
+    pub messages: Mutex<Vec<CampaignMessage>>,
+    pub failure: Mutex<Option<MailError>>,
+}
+
+impl FakeSmtp {
+    /// Swap this fake in for the SMTP sender.
+    pub fn install(app: &Application) -> Arc<Self> {
+        let fake = Arc::new(Self::default());
+
+        app.swap_as(Arc::clone(&fake) as Arc<dyn SmtpSender>);
+
+        fake
+    }
+
+    /// The nth message, as it would go over the wire.
+    pub fn mime(&self, index: usize) -> String {
+        String::from_utf8(self.messages.lock().unwrap()[index].formatted()).expect("mime is text")
+    }
+}
+
+#[async_trait]
+impl SmtpSender for FakeSmtp {
+    async fn send(
+        &self,
+        _connection: &app::models::MailerConnection,
+        message: &CampaignMessage,
+    ) -> Result<(), MailError> {
+        self.messages.lock().unwrap().push(message.clone());
+
+        match self.failure.lock().unwrap().clone() {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
+    }
+}
+
+/// An SMTP verifier that counts its calls.
+#[derive(Default)]
+pub struct FakeVerifier {
+    pub calls: Mutex<u32>,
+    pub failure: Mutex<Option<MailError>>,
+}
+
+impl FakeVerifier {
+    pub fn install(app: &Application) -> Arc<Self> {
+        let fake = Arc::new(Self::default());
+
+        app.swap_as(Arc::clone(&fake) as Arc<dyn SmtpVerifier>);
+
+        fake
+    }
+}
+
+#[async_trait]
+impl SmtpVerifier for FakeVerifier {
+    async fn verify(&self, _connection: &app::models::MailerConnection) -> Result<(), MailError> {
+        *self.calls.lock().unwrap() += 1;
+
+        match self.failure.lock().unwrap().clone() {
+            Some(error) => Err(error),
+            None => Ok(()),
+        }
+    }
 }
