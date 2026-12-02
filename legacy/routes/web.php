@@ -12,8 +12,6 @@ Route::prefix('{current_team}')
         Route::get('dashboard', DashboardController::class)->name('dashboard');
 
         require __DIR__.'/campaigns.php';
-        require __DIR__.'/mailer-connections.php';
     });
 
 require __DIR__.'/tracking.php';
-require __DIR__.'/oauth.php';

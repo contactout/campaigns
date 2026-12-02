@@ -5,9 +5,9 @@ use laravel::prelude::*;
 
 use crate::http::handlers::password_confirmations::require_password;
 use crate::http::handlers::{
-    contact_fields, contact_imports, contact_lists, contacts, dashboard, email_verifications, password_confirmations,
-    passwords, placeholders, registrations, sessions, settings, signatures, team_invitations, team_members, teams,
-    template_folders, templates, unsubscribe,
+    contact_fields, contact_imports, contact_lists, contacts, dashboard, email_verifications, mailer_connection_oauth,
+    mailer_connections, password_confirmations, passwords, placeholders, registrations, sessions, settings, signatures,
+    team_invitations, team_members, teams, template_folders, templates, unsubscribe,
 };
 use crate::http::middleware::ensure_team_membership;
 
@@ -42,6 +42,9 @@ pub fn routes(route: &mut Router) {
         route.get("/user/confirm-password", password_confirmations::create);
         route.post("/user/confirm-password", password_confirmations::store);
         route.get("/user/confirmed-password-status", password_confirmations::show);
+
+        route.get("/oauth/google/callback", mailer_connection_oauth::google);
+        route.get("/oauth/microsoft/callback", mailer_connection_oauth::microsoft);
 
         route.post("/invitations/{invitation}/accept", team_invitations::accept);
         route.delete("/invitations/{invitation}", team_invitations::decline);
@@ -125,6 +128,23 @@ pub fn routes(route: &mut Router) {
             route.post("/folders", template_folders::store);
             route.patch("/folders/{folder}", template_folders::update);
             route.delete("/folders/{folder}", template_folders::destroy);
+
+            route.get("/mailer-connections", mailer_connections::index);
+            route.post("/mailer-connections", mailer_connections::store);
+            route.get(
+                "/mailer-connections/oauth/{provider}",
+                mailer_connection_oauth::redirect,
+            );
+            route.patch("/mailer-connections/{mailerConnection}", mailer_connections::update);
+            route.delete("/mailer-connections/{mailerConnection}", mailer_connections::destroy);
+            route.post(
+                "/mailer-connections/{mailerConnection}/verify",
+                mailer_connections::verify,
+            );
+            route.put(
+                "/mailer-connections/{mailerConnection}/signature",
+                mailer_connections::signature,
+            );
 
             route.get("/signatures", signatures::index);
             route.post("/signatures", signatures::store);

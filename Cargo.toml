@@ -10,6 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
+async-trait = "0.1"
 laravel-rust = { version = "0.1", features = ["database-mysql", "database-sqlite"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }

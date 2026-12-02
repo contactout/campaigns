@@ -5,6 +5,8 @@ pub mod contacts;
 pub mod dashboard;
 pub mod email_verifications;
 pub mod invitations;
+pub mod mailer_connection_oauth;
+pub mod mailer_connections;
 pub mod password_confirmations;
 pub mod passwords;
 pub mod placeholders;

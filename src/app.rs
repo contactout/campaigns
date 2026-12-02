@@ -9,6 +9,9 @@ use crate::routes;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        .with_services(|app| {
+            app.instance_as(crate::services::mail::unavailable());
+        })
         .with_migrations(laravel::db::migrations!("database/migrations"))
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {

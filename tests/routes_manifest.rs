@@ -5,8 +5,6 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 const PENDING: &[&str] = &[
-    "mailer-connections.oauth.google.callback",
-    "mailer-connections.oauth.microsoft.callback",
     "tracking.click",
     "tracking.open",
     "unsubscribe.done",
@@ -28,13 +26,6 @@ const PENDING: &[&str] = &[
     "campaigns.steps.update",
     "campaigns.steps.destroy",
     "campaigns.stop",
-    "mailer-connections.index",
-    "mailer-connections.store",
-    "mailer-connections.oauth.redirect",
-    "mailer-connections.update",
-    "mailer-connections.destroy",
-    "mailer-connections.signature.update",
-    "mailer-connections.verify",
 ];
 
 #[laravel::test]
