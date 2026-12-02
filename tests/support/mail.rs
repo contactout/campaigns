@@ -5,11 +5,13 @@ use app::models::{
     MailerConnection, MailerConnectionStatus, MailerType, Recipient, RecipientStatus, Team,
 };
 use app::services::mail::{
-    CampaignMessage, GmailApi, GmailMessage, GmailPage, GmailSent, MailError, SmtpSender, SmtpVerifier,
+    CampaignMailer, CampaignMessage, EmailThread, GmailApi, GmailMessage, GmailPage, GmailSent, MailError,
+    OutgoingMail, SendResult, SmtpSender, SmtpVerifier,
 };
 use async_trait::async_trait;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use futures::future::BoxFuture;
 use laravel::Application;
 use laravel::model::create;
 use serde_json::{Value, json};
@@ -382,4 +384,105 @@ pub async fn sent(
         dispatched_at: Some(laravel::now().timestamp()),
     })
     .await
+}
+
+/// One email handed to the mailer.
+#[derive(Clone, Debug)]
+pub struct SentMail {
+    pub connection: MailerConnection,
+    pub to: String,
+    pub to_name: Option<String>,
+    pub subject: String,
+    pub html: String,
+    pub headers: Vec<(String, String)>,
+    pub thread: Option<EmailThread>,
+}
+
+impl SentMail {
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(header, _)| header == name)
+            .map(|(_, value)| value.as_str())
+    }
+}
+
+/// Runs while a send is in flight, with the number of emails sent so far, and may fail the send.
+pub type WhileSending = Arc<dyn Fn(usize) -> BoxFuture<'static, Result<(), MailError>> + Send + Sync>;
+
+/// A campaign mailer that keeps what it is given and answers with what it is told to.
+#[derive(Default)]
+pub struct RecordingMailer {
+    pub sent: Mutex<Vec<SentMail>>,
+    pub error: Mutex<Option<MailError>>,
+    pub result: Mutex<SendResult>,
+    while_sending: Mutex<Option<WhileSending>>,
+}
+
+impl RecordingMailer {
+    /// Swap this mailer in for the campaign mailer.
+    pub fn install(app: &Application) -> Arc<Self> {
+        let mailer = Arc::new(Self::default());
+
+        app.swap_as(Arc::clone(&mailer) as Arc<dyn CampaignMailer>);
+
+        mailer
+    }
+
+    pub fn fail_with(&self, error: MailError) {
+        *self.error.lock().unwrap() = Some(error);
+    }
+
+    pub fn answer_with(&self, result: SendResult) {
+        *self.result.lock().unwrap() = result;
+    }
+
+    pub fn while_sending(&self, hook: WhileSending) {
+        *self.while_sending.lock().unwrap() = Some(hook);
+    }
+
+    pub fn count(&self) -> usize {
+        self.sent.lock().unwrap().len()
+    }
+
+    pub fn recipients(&self) -> Vec<String> {
+        self.sent.lock().unwrap().iter().map(|mail| mail.to.clone()).collect()
+    }
+
+    pub fn mail(&self, index: usize) -> SentMail {
+        self.sent.lock().unwrap()[index].clone()
+    }
+}
+
+#[async_trait]
+impl CampaignMailer for RecordingMailer {
+    async fn send(&self, connection: &MailerConnection, mail: &OutgoingMail<'_>) -> Result<SendResult, MailError> {
+        if let Some(error) = self.error.lock().unwrap().clone() {
+            return Err(error);
+        }
+
+        let sent = {
+            let mut sent = self.sent.lock().unwrap();
+
+            sent.push(SentMail {
+                connection: connection.clone(),
+                to: mail.to.to_owned(),
+                to_name: mail.to_name.map(str::to_owned),
+                subject: mail.subject.to_owned(),
+                html: mail.html.to_owned(),
+                headers: mail.headers.to_vec(),
+                thread: mail.thread.cloned(),
+            });
+
+            sent.len()
+        };
+
+        let hook = self.while_sending.lock().unwrap().clone();
+
+        if let Some(hook) = hook {
+            hook(sent).await?;
+        }
+
+        Ok(self.result.lock().unwrap().clone())
+    }
 }
