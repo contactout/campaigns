@@ -17,6 +17,15 @@ fn database(env: &Env) -> Database {
 
     database.apply_env(env);
 
+    // The PHP application stored whole seconds, and installs upgraded from it keep those columns.
+    // MySQL rounds fractional seconds written into them, which can push a row a second into the
+    // future, so timestamps are written in whole seconds unless DB_TIME_PRECISION says otherwise...
+    if env.get::<u8>("DB_TIME_PRECISION").is_none() {
+        for connection in database.connections.values_mut() {
+            connection.time_precision = 0;
+        }
+    }
+
     database
 }
 
