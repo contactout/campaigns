@@ -45,7 +45,10 @@ async fn merge_duplicates(db: &AnyConnection, recipient_id: i64, step_id: i64) -
             .await?;
     }
 
-    db.table("campaign_emails").filter(col("id").is_in(remove)).delete().await?;
+    db.table("campaign_emails")
+        .filter(col("id").is_in(remove))
+        .delete()
+        .await?;
 
     Ok(())
 }

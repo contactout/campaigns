@@ -870,3 +870,109 @@ async fn lists_of_other_teams_are_not_found(app: Application) -> laravel::Result
 
     Ok(())
 }
+
+#[laravel::test]
+fn identity_values_are_normalized_before_they_are_stored() {
+    assert_eq!(
+        ContactIdentityType::Email.normalize("  Ada@Example.COM "),
+        "ada@example.com"
+    );
+    assert_eq!(ContactIdentityType::Phone.normalize("+1 (555) 123-4567"), "15551234567");
+}
+
+#[laravel::test]
+async fn the_email_helper_finds_the_contacts_address(_app: Application) -> laravel::Result<()> {
+    let team = Team::factory().create().await?;
+    let ada = support::contact(&team, "Ada", Some("ada@example.com")).await?;
+    let without = support::contact(&team, "Anonymous", None).await?;
+
+    assert_eq!(ada.email().await?.as_deref(), Some("ada@example.com"));
+    assert_eq!(without.email().await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_one_list_per_team_is_the_default(app: Application) -> laravel::Result<()> {
+    let (user, team) = support::owner().await?;
+    let path = url(&team, "lists");
+
+    app.post(&path)
+        .acting_as(&user)
+        .form([("name", "First"), ("is_default", "1")])
+        .await
+        .assert_redirect();
+
+    app.post(&path)
+        .acting_as(&user)
+        .form([("name", "Second"), ("is_default", "1")])
+        .await
+        .assert_redirect();
+
+    let lists = ContactList::query()
+        .filter(ContactList::team_id.eq(team.id))
+        .order_by(ContactList::id)
+        .get()
+        .await?;
+
+    assert_eq!(lists.len(), 2);
+    assert!(!lists[0].is_default, "a new default list clears the previous one");
+    assert!(lists[1].is_default);
+    assert_eq!(
+        ContactList::query()
+            .filter(ContactList::team_id.eq(team.id) & ContactList::is_default.eq(true))
+            .count()
+            .await?,
+        1
+    );
+
+    // Making the first one default again moves the flag back.
+    app.patch(url(&team, &format!("lists/{}", lists[0].id)))
+        .acting_as(&user)
+        .form([("name", "First"), ("is_default", "1")])
+        .await
+        .assert_redirect();
+
+    let lists = ContactList::query()
+        .filter(ContactList::team_id.eq(team.id))
+        .order_by(ContactList::id)
+        .get()
+        .await?;
+
+    assert!(lists[0].is_default);
+    assert!(!lists[1].is_default);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn non_members_cannot_manage_lists(app: Application) -> laravel::Result<()> {
+    let (user, _) = support::member().await?;
+    let team = Team::factory().create().await?;
+    let list = list(&team, "Theirs").await?;
+
+    app.post(url(&team, "lists"))
+        .acting_as(&user)
+        .form([("name", "Mine")])
+        .await
+        .assert_forbidden();
+    app.patch(url(&team, &format!("lists/{}", list.id)))
+        .acting_as(&user)
+        .form([("name", "Hijacked")])
+        .await
+        .assert_forbidden();
+    app.delete(url(&team, &format!("lists/{}", list.id)))
+        .acting_as(&user)
+        .await
+        .assert_forbidden();
+
+    assert_eq!(
+        ContactList::query()
+            .filter(ContactList::team_id.eq(team.id))
+            .count()
+            .await?,
+        1
+    );
+
+    Ok(())
+}

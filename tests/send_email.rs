@@ -9,7 +9,11 @@ use app::models::{
     ContactProperty, ContactStatus, EmailStatus, MailerConnection, MailerConnectionStatus, MailerType, Recipient,
     RecipientStatus, Signature, Team, Unsubscribe,
 };
-use app::services::mail::{EmailThread, MailError, SendResult, reserve_send, send_email};
+use app::services::mail::{
+    EmailThread, InboundMessage, InboundProcessor, MailError, ProcessInboundMessage, SendResult, reserve_send,
+    send_email,
+};
+use app::support::suppression;
 use laravel::db::values;
 use laravel::model::{create, update};
 use laravel::queue;
@@ -1488,6 +1492,194 @@ async fn a_sent_email_carries_signed_one_click_unsubscribe_headers(app: Applicat
         Recipient::find_or_fail(fixture.recipient.id).await?.status,
         RecipientStatus::Unsubscribed
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contact_flagged_do_not_contact_is_not_emailed(app: Application) -> laravel::Result<()> {
+    let mailer = RecordingMailer::install(&app);
+    let mut fixture = fixture(true).await?;
+
+    update!(fixture.contact {
+        do_not_contact_at: Some(laravel::now().timestamp())
+    })
+    .await?;
+
+    run(&mailer, &fixture.email).await?;
+
+    assert_eq!(mailer.count(), 0);
+    assert_eq!(reload(&fixture.email).await?.status, EmailStatus::Failed);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contact_carrying_a_suppressed_status_is_not_emailed(app: Application) -> laravel::Result<()> {
+    for status in [
+        ContactStatus::Bounced,
+        ContactStatus::Unsubscribed,
+        ContactStatus::DoNotContact,
+    ] {
+        let mailer = RecordingMailer::install(&app);
+        let mut fixture = fixture(true).await?;
+
+        update!(fixture.contact {
+            status: status
+        })
+        .await?;
+
+        run(&mailer, &fixture.email).await?;
+
+        assert_eq!(mailer.count(), 0, "{status:?} must not be emailed");
+        assert_eq!(reload(&fixture.email).await?.status, EmailStatus::Failed);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_listed_domain_suppresses_every_address_in_it(app: Application) -> laravel::Result<()> {
+    let mailer = RecordingMailer::install(&app);
+    let fixture = fixture(true).await?;
+
+    suppression::add(fixture.team.id, "@Example.COM", "manual", None, None).await?;
+
+    assert_eq!(
+        Unsubscribe::query()
+            .filter(Unsubscribe::team_id.eq(fixture.team.id))
+            .value(Unsubscribe::email)
+            .await?
+            .as_deref(),
+        Some("@example.com")
+    );
+
+    run(&mailer, &fixture.email).await?;
+
+    assert_eq!(mailer.count(), 0);
+    assert_eq!(reload(&fixture.email).await?.status, EmailStatus::Failed);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_listed_domain_leaves_other_domains_and_teams_alone(app: Application) -> laravel::Result<()> {
+    let mailer = RecordingMailer::install(&app);
+    let fixture = fixture(true).await?;
+    let other = Team::factory().create().await?;
+
+    suppression::add(fixture.team.id, "@mail.example.com", "manual", None, None).await?;
+    suppression::add(other.id, "@example.com", "manual", None, None).await?;
+
+    run(&mailer, &fixture.email).await?;
+
+    assert_eq!(mailer.count(), 1);
+    assert_eq!(reload(&fixture.email).await?.status, EmailStatus::Sent);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contact_that_bounced_once_is_not_emailed_again_even_after_its_status_is_cleared(
+    app: Application,
+) -> laravel::Result<()> {
+    let mailer = RecordingMailer::install(&app);
+    let mut fixture = fixture(true).await?;
+
+    update!(fixture.email {
+        status: EmailStatus::Sent,
+        dispatched_at: Some(laravel::now().timestamp()),
+    })
+    .await?;
+
+    ProcessInboundMessage
+        .handle(
+            &fixture.connection,
+            &InboundMessage {
+                message_id: "bounce@example.com".to_owned(),
+                from_email: Some("MAILER-DAEMON@example.com".to_owned()),
+                subject: "Undelivered Mail Returned to Sender".to_owned(),
+                text: Some("<ada@example.com>: host mx.example.com said: 550 5.1.1 User unknown".to_owned()),
+                ..InboundMessage::default()
+            },
+        )
+        .await?;
+
+    // A different campaign of the same team, for the same contact.
+    let campaign = create!(Campaign {
+        team_id: fixture.team.id,
+        name: "Second campaign",
+        timezone: "UTC",
+        status: CampaignStatus::Active,
+        mailer_connection_id: Some(fixture.connection.id),
+        started_at: Some(laravel::now().timestamp()),
+    })
+    .await?;
+    let step = create!(CampaignStep {
+        campaign_id: campaign.id,
+        sequence: 1,
+        subject: "Hello",
+        body: "<p>Hi</p>",
+    })
+    .await?;
+    let recipient = create!(Recipient {
+        campaign_id: campaign.id,
+        contact_id: fixture.contact.id,
+        status: RecipientStatus::Active,
+    })
+    .await?;
+    let mut email = create!(CampaignEmail {
+        campaign_id: campaign.id,
+        campaign_step_id: step.id,
+        recipient_id: recipient.id,
+        mailer_connection_id: Some(fixture.connection.id),
+        tracker: CampaignEmail::new_tracker(),
+        status: EmailStatus::Scheduled,
+        scheduled_at: Some(laravel::now().timestamp()),
+    })
+    .await?;
+
+    run(&mailer, &email).await?;
+
+    assert_eq!(mailer.count(), 0);
+    assert_eq!(reload(&email).await?.status, EmailStatus::Failed);
+
+    // The address stays on the list, so clearing the contact's status does not make it sendable.
+    update!(fixture.contact {
+        status: ContactStatus::Contacted
+    })
+    .await?;
+    update!(email {
+        status: EmailStatus::Scheduled
+    })
+    .await?;
+
+    run(&mailer, &email).await?;
+
+    assert_eq!(mailer.count(), 0);
+    assert_eq!(reload(&email).await?.status, EmailStatus::Failed);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contact_is_not_emailed_when_any_of_its_addresses_is_suppressed(app: Application) -> laravel::Result<()> {
+    let mailer = RecordingMailer::install(&app);
+    let fixture = fixture(true).await?;
+
+    create!(ContactIdentity {
+        team_id: fixture.team.id,
+        contact_id: fixture.contact.id,
+        identity_type: ContactIdentityType::Email,
+        normalized_value: "ada@work.example.org",
+    })
+    .await?;
+    suppression::add(fixture.team.id, "ada@work.example.org", "manual", None, None).await?;
+
+    run(&mailer, &fixture.email).await?;
+
+    assert_eq!(mailer.count(), 0);
+    assert_eq!(reload(&fixture.email).await?.status, EmailStatus::Failed);
 
     Ok(())
 }

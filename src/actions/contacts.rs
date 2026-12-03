@@ -281,13 +281,40 @@ pub async fn create_contact_list(
     name: &str,
     is_default: bool,
 ) -> laravel::Result<ContactList> {
-    create!(ContactList {
-        team_id: team.id,
-        user_id: Some(user.id),
-        name,
-        is_default,
+    db::transaction(async |_| {
+        let list = create!(ContactList {
+            team_id: team.id,
+            user_id: Some(user.id),
+            name,
+            is_default,
+        })
+        .await?;
+
+        if list.is_default {
+            clear_other_default_contact_lists(team.id, Some(list.id)).await?;
+        }
+
+        Ok(list)
     })
     .await
+}
+
+/// Marks every other default list of the team as ordinary, so a team keeps a single default list
+/// the way the PHP model's saving hook did...
+pub async fn clear_other_default_contact_lists(team_id: i64, keep: Option<i64>) -> laravel::Result<()> {
+    let mut condition = ContactList::team_id.eq(team_id) & ContactList::is_default.eq(true);
+
+    if let Some(keep) = keep {
+        condition &= ContactList::id.ne(keep);
+    }
+
+    ContactList::query()
+        .filter(condition)
+        .update()
+        .is_default(false)
+        .await?;
+
+    Ok(())
 }
 
 /// Deletes the list and its memberships, leaving the contacts themselves alone.

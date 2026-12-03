@@ -2,7 +2,9 @@ use laravel::prelude::*;
 use laravel::routing::Bound;
 use laravel::validation::{Rule, Rules, Sometimes, ValidatesRequest};
 
-use crate::actions::contacts::{attach_contacts_to_list, create_contact_list, delete_contact_list};
+use crate::actions::contacts::{
+    attach_contacts_to_list, clear_other_default_contact_lists, create_contact_list, delete_contact_list,
+};
 use crate::http::params::ListParam;
 use crate::models::{Contact, ContactListMember, CurrentTeam, User};
 use crate::support::scoped::TeamScoped;
@@ -36,9 +38,14 @@ pub async fn update(
     Valid(input): Valid<ListInput>,
 ) -> laravel::Result<Redirect> {
     let mut list = list.in_team(&team)?;
+    let (team_id, list_id) = (team.id, list.id);
     let mut update = list.update().name(input.name);
 
     if let Some(is_default) = input.is_default.present() {
+        if *is_default {
+            clear_other_default_contact_lists(team_id, Some(list_id)).await?;
+        }
+
         update = update.is_default(*is_default);
     }
 

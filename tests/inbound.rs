@@ -692,3 +692,228 @@ async fn a_failure_in_the_quoted_original_message_is_not_part_of_the_report(_app
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_hard_bounce_records_its_campaign_and_recipient_once(_app: Application) -> laravel::Result<()> {
+    let fixture = sent_email().await?;
+    let report = message(
+        "MAILER-DAEMON@example.com",
+        "Undelivered Mail Returned to Sender",
+        "<ada@example.com>: host mx.example.com said: 550 5.1.1 User unknown",
+    );
+
+    process(&fixture, &report).await?;
+    process(&fixture, &report).await?;
+
+    let entries = Unsubscribe::query()
+        .filter(Unsubscribe::team_id.eq(fixture.team.id))
+        .get()
+        .await?;
+
+    assert_eq!(entries.len(), 1, "a repeated report keeps one entry");
+    assert_eq!(entries[0].email, "ada@example.com");
+    assert_eq!(entries[0].reason.as_deref(), Some("bounce"));
+    assert_eq!(entries[0].campaign_id, Some(fixture.campaign.id));
+    assert_eq!(entries[0].recipient_id, Some(fixture.recipient.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_delayed_report_bounces_the_recipient_without_condemning_the_address(
+    _app: Application,
+) -> laravel::Result<()> {
+    let fixture = sent_email().await?;
+
+    process(
+        &fixture,
+        &message(
+            "mailer-daemon@googlemail.com",
+            "Delivery Status Notification (Delay)",
+            "There was a temporary problem delivering your message to ada@example.com. \
+             Gmail will retry for 47 more hours.\n\n451 4.4.1 Temporary failure, retry later",
+        ),
+    )
+    .await?;
+
+    assert_eq!(email_status(&fixture.email).await?, EmailStatus::Bounced);
+    assert_eq!(recipient_status(&fixture.recipient).await?, RecipientStatus::Bounced);
+    assert_eq!(contact_status(&fixture.contact).await?, ContactStatus::NotContacted);
+    assert_eq!(suppressed(&fixture).await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn figures_in_a_delayed_report_are_not_read_as_a_permanent_failure(_app: Application) -> laravel::Result<()> {
+    let fixture = sent_email().await?;
+
+    process(
+        &fixture,
+        &message(
+            "mailer-daemon@googlemail.com",
+            "Delivery Status Notification (Delay)",
+            "Delivery to ada@example.com is delayed.\nStatus: 4.4.7\n\n\
+             ----- Original message -----\nCall us on 555-0100.\nUser-Agent: Thunderbird/5.2.1",
+        ),
+    )
+    .await?;
+
+    assert_eq!(contact_status(&fixture.contact).await?, ContactStatus::NotContacted);
+    assert_eq!(suppressed(&fixture).await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_delay_in_a_two_recipient_report_rules_out_a_bounce(_app: Application) -> laravel::Result<()> {
+    let fixture = sent_email().await?;
+
+    process(
+        &fixture,
+        &message(
+            "MAILER-DAEMON@example.com",
+            "Undelivered Mail Returned to Sender",
+            "Final-Recipient: rfc822; ada@example.com\nAction: failed\nStatus: 5.1.1\n\
+             Diagnostic-Code: smtp; 550 5.1.1 User unknown\n\n\
+             Final-Recipient: rfc822; bob@example.com\nAction: delayed\nStatus: 4.4.1\n\
+             Diagnostic-Code: smtp; 451 4.4.1 Temporary failure",
+        ),
+    )
+    .await?;
+
+    assert_eq!(email_status(&fixture.email).await?, EmailStatus::Bounced);
+    assert_eq!(recipient_status(&fixture.recipient).await?, RecipientStatus::Bounced);
+    assert_eq!(contact_status(&fixture.contact).await?, ContactStatus::NotContacted);
+    assert_eq!(suppressed(&fixture).await?, None);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_real_enhanced_code_wins_over_a_bare_relay_refusal(_app: Application) -> laravel::Result<()> {
+    let fixture = sent_email().await?;
+
+    process(
+        &fixture,
+        &message(
+            "MAILER-DAEMON@example.com",
+            "Undelivered Mail Returned to Sender",
+            "Final-Recipient: rfc822; ada@example.com\nAction: failed\nStatus: 5.1.1\n\
+             Diagnostic-Code: smtp; 550 Relay access denied",
+        ),
+    )
+    .await?;
+
+    assert_eq!(contact_status(&fixture.contact).await?, ContactStatus::Bounced);
+    assert_eq!(suppressed(&fixture).await?.as_deref(), Some("ada@example.com"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_recipient_unknown_reply_that_mentions_a_relay_is_permanent(_app: Application) -> laravel::Result<()> {
+    let fixture = sent_email().await?;
+
+    process(
+        &fixture,
+        &message(
+            "MAILER-DAEMON@example.com",
+            "Undelivered Mail Returned to Sender",
+            "Final-Recipient: rfc822; ada@example.com\nAction: failed\nStatus: 5.1.1\n\
+             Diagnostic-Code: smtp; 550 5.1.1 <ada@example.com>: Recipient address rejected: \
+             User unknown in relay recipient table",
+        ),
+    )
+    .await?;
+
+    assert_eq!(contact_status(&fixture.contact).await?, ContactStatus::Bounced);
+    assert_eq!(suppressed(&fixture).await?.as_deref(), Some("ada@example.com"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_report_that_does_not_condemn_the_address_suppresses_nothing(_app: Application) -> laravel::Result<()> {
+    let refusals = [
+        // A policy on the sender, not an unknown mailbox.
+        "<ada@example.com>: host mx.example.com said: 554 5.7.1 Service unavailable; Client host \
+         [192.0.2.1] blocked using zen.spamhaus.org\nStatus: 5.7.1",
+        "<ada@example.com>: host mx.example.com said: 552 5.2.2 Mailbox full\nStatus: 5.2.2",
+        "Delivery to ada@example.com failed.\n\n552 Mailbox full",
+        "Delivery to ada@example.com failed.\n\n550 Relay access denied",
+        "Final-Recipient: rfc822; ada@example.com\nDiagnostic-Code: smtp; 554 Relay access denied",
+        "Status: 4.4.7\nDelivery to ada@example.com is delayed.\n\n\
+         ----- Original message -----\nAlex Smith\n555 Market Street, San Francisco",
+        "Final-Recipient: rfc822; ada@example.com\nAction: delayed\nDiagnostic-Code: smtp; 550 User unknown",
+        "Final-Recipient: rfc822; ada@example.com\nStatus: 4.2.0\n\
+         Diagnostic-Code: smtp; 550 5.1.1 User unknown",
+        "Delivery to ada@example.com failed.\n\n554 rejected as spam",
+        "Delivery to ada@example.com failed.\n\n550 Sender IP is on a blocklist",
+        "Delivery to ada@example.com failed.\n\n554 Your server is black listed",
+        "Final-Recipient: rfc822; ada@example.com\nDiagnostic-Code: smtp; 550 SPF check failed",
+        "Delivery to ada@example.com failed.\n\n550 Client host [5.9.123.45] blocked using zen.spamhaus.org",
+        "Delivery to ada@example.com failed.\n\n550 Message rejected by SpamAssassin",
+        "Delivery to ada@example.com failed.\n\n550 Rejected: failed SPF.",
+        "Delivery to ada@example.com failed.\n\n550 Message rejected due to DMARC policy",
+    ];
+
+    for report in refusals {
+        assert!(!permanence_of(report).await?, "{report} must not suppress the address");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_bare_5xx_reply_without_an_enhanced_code_still_condemns_the_address(
+    _app: Application,
+) -> laravel::Result<()> {
+    let replies = [
+        "Delivery to ada@example.com failed.\n\n550 User unknown",
+        "Delivery to ada@example.com failed.\n\n550-User unknown",
+        "Final-Recipient: rfc822; ada@example.com\nDiagnostic-Code: smtp; 550 User unknown",
+        "Delivery to ada@example.com failed.\n\n550 User unknown (mx.antispam.example.net)",
+        "Delivery to ada@example.com failed.\n\n550 No such user at spf.example.com",
+        "Final-Recipient: rfc822; ada@example.com\nStatus: 5.1.1.",
+        "Delivery to ada@example.com failed.\n\n554 delivery error: this user doesn't have an account",
+    ];
+
+    for reply in replies {
+        assert!(permanence_of(reply).await?, "{reply} must suppress the address");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_hard_bounce_keeps_an_existing_unsubscribe_entry(_app: Application) -> laravel::Result<()> {
+    let fixture = sent_email().await?;
+
+    create!(Unsubscribe {
+        team_id: fixture.team.id,
+        email: "ada@example.com",
+        reason: Some("recipient".to_owned()),
+    })
+    .await?;
+
+    process(
+        &fixture,
+        &message(
+            "MAILER-DAEMON@example.com",
+            "Undelivered Mail Returned to Sender",
+            "<ada@example.com>: host mx.example.com said: 550 5.1.1 User unknown",
+        ),
+    )
+    .await?;
+
+    let reasons: Vec<Option<String>> = Unsubscribe::query()
+        .filter(Unsubscribe::team_id.eq(fixture.team.id))
+        .pluck(Unsubscribe::reason)
+        .await?;
+
+    assert_eq!(reasons, [Some("recipient".to_owned())]);
+    assert_eq!(contact_status(&fixture.contact).await?, ContactStatus::Bounced);
+
+    Ok(())
+}
