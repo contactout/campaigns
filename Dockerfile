@@ -1,151 +1,74 @@
 # syntax=docker/dockerfile:1
 
 # -----------------------------------------------------------------------------
-# Stage 1: PHP dependencies (production)
+# Stage 1: the release binary
 # -----------------------------------------------------------------------------
-FROM composer:2 AS vendor
+FROM rust:1-bookworm AS binary
 
 WORKDIR /app
 
-RUN apk add --no-cache \
-        icu-dev \
-        libzip-dev \
-        oniguruma-dev \
-        linux-headers \
-    && docker-php-ext-install intl zip
+ENV CARGO_BUILD_BUILD_DIR=/app/target
 
-COPY composer.json composer.lock ./
+COPY Cargo.toml Cargo.lock build.rs ./
+COPY .cargo .cargo
+COPY src src
+COPY database database
+COPY resources resources
 
-RUN composer install \
-        --no-dev \
-        --no-interaction \
-        --no-progress \
-        --no-scripts \
-        --prefer-dist \
-        --optimize-autoloader
-
-COPY . .
-
-RUN composer dump-autoload --optimize --no-dev --no-scripts
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/target \
+    cargo build --release --locked \
+    && cp target/release/campaigns /usr/local/bin/campaigns
 
 # -----------------------------------------------------------------------------
-# Stage 2: Generate Wayfinder JS + build frontend assets
+# Stage 2: frontend assets (the route helpers are generated during the build)
 # -----------------------------------------------------------------------------
-FROM php:8.4-cli-bookworm AS assets
+FROM node:24-bookworm-slim AS assets
 
 WORKDIR /app
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        curl \
-        ca-certificates \
-        gnupg \
-        unzip \
-        git \
-        libicu-dev \
-        libzip-dev \
-        libpng-dev \
-        libonig-dev \
-    && docker-php-ext-install intl zip \
-    && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
 
-# Node.js is copied from the official image instead of piping a remote script to bash.
-COPY --from=node:22-bookworm-slim /usr/local/bin/node /usr/local/bin/node
-COPY --from=node:22-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/node_modules
-RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
-    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
-    && node --version \
-    && npm --version
+COPY vite.config.ts tsconfig.json components.json ./
+COPY resources resources
+COPY public public
 
-COPY --from=vendor /app /app
-
-RUN mkdir -p \
-        bootstrap/cache \
-        storage/framework/cache \
-        storage/framework/sessions \
-        storage/framework/views \
-        storage/logs \
-        storage/app/public \
-    && php -r "file_exists('.env') || copy('.env.example', '.env');" \
-    && php artisan package:discover --ansi --no-interaction \
-    && php artisan key:generate --force --no-interaction \
-    && php artisan wayfinder:generate --with-form --no-interaction
-
-RUN npm ci \
-    && npm run build \
-    && rm -rf node_modules
+RUN npm run build
 
 # -----------------------------------------------------------------------------
-# Stage 3: Runtime (Nginx + PHP-FPM)
+# Stage 3: runtime
 # -----------------------------------------------------------------------------
-FROM php:8.4-fpm-bookworm AS runtime
+FROM debian:bookworm-slim AS runtime
 
-WORKDIR /var/www/html
+WORKDIR /app
 
-ENV CONTAINER_ROLE=app
+ENV CONTAINER_ROLE=app \
+    SERVER_HOST=0.0.0.0 \
+    SERVER_PORT=8080 \
+    LOG_CHANNEL=stderr
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        curl \
-        nginx \
-        supervisor \
-        default-mysql-client \
-        libc-client2007e-dev \
-        libkrb5-dev \
-        libicu-dev \
-        libzip-dev \
-        libpng-dev \
-        libjpeg62-turbo-dev \
-        libfreetype6-dev \
-        libonig-dev \
-        unzip \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j"$(nproc)" \
-        pdo_mysql \
-        mbstring \
-        exif \
-        pcntl \
-        bcmath \
-        intl \
-        gd \
-        zip \
-        opcache \
-    && printf "\n" | pecl install imap \
-    && docker-php-ext-enable opcache imap \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
     && rm -rf /var/lib/apt/lists/* \
-    && mkdir -p /var/log/supervisor /run/nginx \
-    && rm -f /etc/nginx/sites-enabled/default
+    && useradd --system --home /app --uid 10001 campaigns
 
-COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
-COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
-COPY docker/php/www-override.conf /usr/local/etc/php-fpm.d/zz-www-override.conf
-COPY docker/nginx.conf /etc/nginx/sites-available/campaigns
-COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
-COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --from=binary /usr/local/bin/campaigns /usr/local/bin/campaigns
+COPY --from=assets /app/public /app/public
+COPY resources/views /app/resources/views
+COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
-RUN ln -s /etc/nginx/sites-available/campaigns /etc/nginx/sites-enabled/campaigns \
-    && chmod +x /usr/local/bin/entrypoint.sh
+# Checkouts with a restrictive umask copy in files the runtime user can't read...
+RUN chmod -R a+rX /app/public /app/resources \
+    && mkdir -p storage/app storage/logs \
+    && chown -R campaigns:campaigns /app/storage
 
-COPY --from=vendor /app /var/www/html
-COPY --from=assets /app/public/build /var/www/html/public/build
-COPY --from=assets /app/resources/js/actions /var/www/html/resources/js/actions
-COPY --from=assets /app/resources/js/routes /var/www/html/resources/js/routes
-COPY --from=assets /app/resources/js/wayfinder /var/www/html/resources/js/wayfinder
-
-RUN mkdir -p \
-        storage/framework/cache/data \
-        storage/framework/sessions \
-        storage/framework/views \
-        storage/logs \
-        storage/app/public \
-        bootstrap/cache \
-    && chown -R www-data:www-data /var/www/html \
-    && chmod -R ug+rwx storage bootstrap/cache
+USER campaigns
 
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD curl -fsS http://127.0.0.1:8080/up || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
-CMD ["/usr/bin/supervisord", "-n", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+CMD ["campaigns"]

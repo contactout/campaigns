@@ -1,3 +1,7 @@
+> Historical: the brief the two porting agents worked from. The PHP source it refers to under `legacy/` was
+> deleted once the port finished; `php-schema.sql`, `php-routes.json` and `wayfinder/` here are the PHP
+> application's output that the port was checked against.
+
 # Campaigns → Laravel for Rust: brief for workers
 
 The PHP app (Laravel 13, Inertia React) is being rewritten as a Laravel for Rust 0.1.4 app at the repo root.

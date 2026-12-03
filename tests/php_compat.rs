@@ -1,5 +1,5 @@
 //! Data written by the PHP application must keep working after the upgrade. The fixture was produced
-//! by the PHP application with a throwaway key (see `legacy/spec`)...
+//! by the PHP application with a throwaway key (see `docs/php-port`)...
 use laravel::crypt::{Cipher, Encrypter};
 use laravel::testing::prelude::*;
 use serde_json::{Map, Value};

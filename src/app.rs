@@ -1,3 +1,4 @@
+use laravel::config::mail::MailerConfig;
 use laravel::cookie::EncryptCookies;
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
@@ -6,11 +7,22 @@ use crate::config::services::Proxy;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::routes;
+use crate::services::system_mail::{self, SmtpTransport, SystemSmtp};
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        .with_config(|config, _| {
+            config
+                .mail
+                .add_mailer(system_mail::DRIVER, MailerConfig::custom(system_mail::DRIVER));
+        })
         .with_services(|app| {
             app.instance_as(crate::services::gateway::live());
+            app.mail().extend(system_mail::DRIVER, async |app, _mailer| {
+                let config = app.config();
+
+                SmtpTransport::from_settings(config.section::<SystemSmtp>(), app_host(config))
+            });
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))
         .with_schema(laravel::db::schema!("database/schema"))

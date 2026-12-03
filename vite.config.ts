@@ -27,7 +27,6 @@ export default defineConfig({
             ignored: [
                 '**/storage/**',
                 '**/target/**',
-                '**/legacy/**',
                 '**/.agents/**',
                 '**/.claude/**',
                 '**/.cursor/**',
@@ -39,11 +38,11 @@ export default defineConfig({
     lint: {
         ignorePatterns: [
             'vendor/**',
-            'legacy/**',
             'target/**',
             'storage/**',
             'node_modules/**',
             'docs-site/**',
+            'docs/php-port/**',
             'public/**',
             'bootstrap/ssr/**',
             'tailwind.config.js',
@@ -66,7 +65,6 @@ export default defineConfig({
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
             '.github/**',
-            'legacy/**',
             'target/**',
             'storage/**',
             'resources/js/routes/**',
@@ -74,6 +72,7 @@ export default defineConfig({
             'resources/views/**',
             'docs-site/**',
             'docs/design/**',
+            'docs/php-port/**',
             'composer.json',
             'Cargo.toml',
             'resources/js/components/ui/*',
