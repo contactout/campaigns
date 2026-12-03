@@ -15,7 +15,7 @@ flowchart TB
     user([Browser]) -->|HTTPS| caddy
 
     subgraph compose[Docker Compose]
-        caddy[caddy<br/>TLS + reverse proxy] --> app[app<br/>Nginx + PHP-FPM]
+        caddy[caddy<br/>TLS + reverse proxy] --> app[app<br/>campaigns binary on 8080]
         queue[[queue<br/>queue:work]]
         scheduler[[scheduler<br/>schedule:work]]
         mysql[(mysql<br/>MySQL 8.4)]
@@ -35,16 +35,17 @@ flowchart TB
 ```
 
 Rectangles are request-serving services, double-bordered boxes are background processes, and the
-right-hand group is outside your deployment. All three PHP containers run the same image and share
-the database, which also backs the queue, cache, and sessions. The scheduler only enqueues work: it
-dispatches due emails and mailbox checks as jobs that the `queue` worker runs.
+right-hand group is outside your deployment. All three application containers run the same image
+and share the database, which also backs the queue, cache, and sessions. Only `app` runs the
+migrations, at startup; `queue` and `scheduler` wait for its health check. The scheduler only
+enqueues work: it dispatches due emails and mailbox checks as jobs that the `queue` worker runs.
 
 | Service     | Role                                                            |
 | ----------- | --------------------------------------------------------------- |
 | `caddy`     | TLS termination (Let's Encrypt) → reverse proxy to the app      |
-| `app`       | Nginx + PHP-FPM (Laravel)                                       |
-| `queue`     | `php artisan queue:work` — sends campaign emails                |
-| `scheduler` | `php artisan schedule:work` — due emails + reply/bounce polling |
+| `app`       | The `campaigns` binary serving HTTP on 8080                     |
+| `queue`     | `campaigns queue:work` — sends campaign emails                  |
+| `scheduler` | `campaigns schedule:work` — due emails + reply/bounce polling   |
 | `mysql`     | MySQL 8.4                                                       |
 
 <!--@include: ../docs/architecture.md#body-->

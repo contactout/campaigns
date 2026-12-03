@@ -194,8 +194,8 @@ The app entrypoint runs `campaigns migrate --force` on start.
 Upgrading from the PHP release? Read [docs/upgrading-to-rust.md](docs/upgrading-to-rust.md) first:
 drain the queue, and expect everyone to be logged out once.
 
-The image and nginx site are named `campaigns` (previously `mmos`). Existing installs keep
-working — Compose picks up the new names on rebuild, and the database is untouched: keep
+The Docker image is named `campaigns` (previously `mmos`). Existing installs keep
+working — Compose picks up the new image on rebuild, and the database is untouched: keep
 whatever `DB_DATABASE` / `DB_USERNAME` your `.env` already sets. To pick up the new
 branding on an existing install, set `APP_NAME=Campaigns` in your `.env`.
 

@@ -1,5 +1,9 @@
 # Campaigns OS — the redesign branch
 
+> **Historical:** this describes the PHP application as it was before the Rust rewrite.
+> Paths such as `app/Http/Controllers/...` and commands such as `php artisan test`
+> no longer apply; see [docs/architecture.md](../../architecture.md) for the current code.
+
 `design/campaigns-os` rebuilds the product's six screens — dashboard, campaigns, campaign
 detail, contacts, templates and connections — to the 26 artboards in the Campaigns OS design
 file (`00`–`11`, each with a 1280 desktop board and a 390 mobile board, plus a second

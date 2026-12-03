@@ -1,5 +1,9 @@
 # Campaigns OS — implementation spec
 
+> **Historical:** this describes the PHP application as it was before the Rust rewrite.
+> Paths such as `app/Http/Controllers/...` and commands such as `php artisan test`
+> no longer apply; see [docs/architecture.md](../../architecture.md) for the current code.
+
 Build contract for the Paper file **“Campaigns OS — ContactOut look”**
 (`01M4Z5F8FY5S0Y2F45XQ2CWSAW`, page `p-1-0`, 26 artboards, 4,179 nodes).
 

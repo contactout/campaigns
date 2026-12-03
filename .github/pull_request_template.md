@@ -8,9 +8,9 @@
 
 ## Checklist
 
-- [ ] `php artisan test --compact` passes (tests added or updated for behavior changes)
-- [ ] `vendor/bin/phpstan analyse --no-progress` passes
-- [ ] `vendor/bin/pint --dirty` applied
+- [ ] `cargo test -- --test-threads=2` passes (tests added or updated for behavior changes)
+- [ ] `cargo clippy --all-targets -- -D warnings` passes
+- [ ] `cargo fmt --check` passes
 - [ ] `npm run types:check` passes
 - [ ] `npm run check` passes
 - [ ] No secrets, `.env` files, or personal OAuth credentials committed
