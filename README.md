@@ -19,7 +19,8 @@ email service provider like Listmonk or Mautic.
 Team-owned campaigns, a contacts spreadsheet (lists included), SMTP / Gmail / Outlook
 sending, open & click tracking, unsubscribe, and reply/bounce detection.
 
-Built with Laravel 13, Inertia React, and Tailwind. Designed to run on your own server
+Built with Laravel for Rust, Inertia React, and Tailwind: one binary serves the app, the
+queue and the scheduler. Designed to run on your own server
 via Docker Compose. Documentation: [contactout.github.io/campaigns](https://contactout.github.io/campaigns/).
 
 ## Features
@@ -30,7 +31,7 @@ via Docker Compose. Documentation: [contactout.github.io/campaigns](https://cont
 - **Sending** — database queue, scheduled dispatch, placeholder merge fields
 - **Engagement** — open pixel, tracked links, signed unsubscribe
 - **Replies & bounces** — IMAP or Gmail/Outlook API polling
-- **Teams** — multi-user teams (Laravel starter kit Fortify + teams)
+- **Teams** — multi-user teams with invitations and roles
 
 ## Requirements (production)
 
@@ -101,7 +102,7 @@ campaign sending.
 - If mail isn't configured, verify a user from the command line:
 
 ```bash
-docker compose exec app php artisan campaigns:verify-user you@example.com
+docker compose exec app campaigns campaigns:verify-user you@example.com
 ```
 
 ### Gmail / Outlook OAuth (optional)
@@ -131,7 +132,7 @@ Then recreate containers: `docker compose up -d`.
 See [docs/architecture.md](docs/architecture.md) for the domain model and sending pipeline.
 
 ```
-Internet → Caddy (HTTPS) → app (Nginx + PHP-FPM)
+Internet → Caddy (HTTPS) → app (campaigns binary)
                               ├─ queue (campaign sends)
                               └─ scheduler (dispatch + mailbox checks)
                          → MySQL 8.4
@@ -140,9 +141,9 @@ Internet → Caddy (HTTPS) → app (Nginx + PHP-FPM)
 | Service     | Role                                                            |
 | ----------- | --------------------------------------------------------------- |
 | `caddy`     | TLS termination (Let's Encrypt) → reverse proxy to the app      |
-| `app`       | Nginx + PHP-FPM (Laravel)                                       |
-| `queue`     | `php artisan queue:work` — sends campaign emails                |
-| `scheduler` | `php artisan schedule:work` — due emails + reply/bounce polling |
+| `app`       | The `campaigns` binary serving HTTP on 8080                     |
+| `queue`     | `campaigns queue:work` — sends campaign emails                  |
+| `scheduler` | `campaigns schedule:work` — due emails + reply/bounce polling   |
 | `mysql`     | MySQL 8.4                                                       |
 
 Queue, cache, and sessions use the **database** driver (no Redis required).
@@ -170,9 +171,9 @@ Open https://localhost:8443 (or your `HTTPS_PORT`) and accept the certificate wa
 # Logs
 docker compose logs -f app queue scheduler caddy
 
-# Artisan
-docker compose exec app php artisan about
-docker compose exec app php artisan tinker
+# Commands
+docker compose exec app campaigns list
+docker compose exec app campaigns migrate:status
 ```
 
 ### Upgrades
@@ -188,7 +189,10 @@ docker compose up -d --build
 Read [CHANGELOG.md](CHANGELOG.md) before upgrading. If you track `main` instead, use `git pull`
 followed by the same `docker compose up -d --build`.
 
-The app entrypoint runs `php artisan migrate --force` on start.
+The app entrypoint runs `campaigns migrate --force` on start.
+
+Upgrading from the PHP release? Read [docs/upgrading-to-rust.md](docs/upgrading-to-rust.md) first:
+drain the queue, and expect everyone to be logged out once.
 
 The image and nginx site are named `campaigns` (previously `mmos`). Existing installs keep
 working — Compose picks up the new names on rebuild, and the database is untouched: keep
@@ -238,33 +242,30 @@ This section is general information, not legal advice.
 
 ## Development (without the production stack)
 
-PHP **8.4**, Node **22**, Composer, and SQLite (default) or MySQL. After the initial setup
-(`composer install`, `.env`, `key:generate`, `migrate`, `npm ci`), `composer dev` is the
-one-command dev runner: it invokes `php artisan dev`, which starts the local development
-processes for you. Or run the pieces manually:
+Rust **1.99+**, Node **24**, and SQLite (default) or MySQL. `npm run dev` starts the server,
+queue worker, scheduler and Vite together, restarting the Rust processes when code changes:
 
 ```bash
-composer install
 cp .env.example .env
-php artisan key:generate
-php artisan migrate
+cargo run -- key:generate
+cargo run -- migrate
 npm ci
-npm run build          # or: npm run dev
-php artisan serve
-php artisan queue:work
-php artisan schedule:work
+npm run dev            # or: npm run build && cargo run
 ```
 
 Optional local mail catcher (e.g. Mailpit) for SMTP connection tests.
 
 ```bash
 # Quality checks
-php artisan test --compact
-vendor/bin/phpstan analyse --no-progress
-vendor/bin/pint --dirty
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test -- --test-threads=2
 npm run types:check
 npm run check
 ```
+
+Frontend route helpers (`@/routes/...`) are generated from `resources/routes/manifest.json`
+by `npm run routes`; `tests/routes_manifest.rs` fails when an entry has no matching route.
 
 More architecture notes: [`docs/architecture.md`](docs/architecture.md).
 
