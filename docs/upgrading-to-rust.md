@@ -55,9 +55,9 @@ Most settings carry over. Check these:
 ## What changed for operators
 
 - **Commands** are run with the binary instead of `php artisan`:
-  - `docker compose exec app campaigns campaigns:verify-user you@example.com`
-  - `docker compose exec app campaigns migrate:status`
-  - `docker compose exec app campaigns route:list`
+    - `docker compose exec app campaigns campaigns:verify-user you@example.com`
+    - `docker compose exec app campaigns migrate:status`
+    - `docker compose exec app campaigns route:list`
 - **The container runs as a non-root user** (`campaigns`, uid 10001). The `app_storage` and
   `app_logs` volumes are mounted at `/app/storage/app` and `/app/storage/logs`.
 - **Timestamps** are written in whole seconds, as the PHP app did. Set `DB_TIME_PRECISION` to

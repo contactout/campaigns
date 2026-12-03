@@ -45,13 +45,14 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets -- -D warnings
 
-      # The framework's per-test SQLite copies race at boot when every test runs at
-      # once ("database is locked"), so SQLite runs on two threads.
+      # The framework's per-test SQLite copies race at boot when tests start together
+      # ("database is locked" on refreshed_database), even on two threads, so SQLite runs
+      # one test at a time. The MySQL job runs in parallel.
       - name: Test against SQLite
         run: |
           cp .env.example .env
           cargo run --quiet -- key:generate
-          cargo test -- --test-threads=2
+          cargo test -- --test-threads=1
 
   mysql:
     runs-on: ubuntu-latest

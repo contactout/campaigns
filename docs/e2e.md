@@ -21,13 +21,13 @@ it leaves it running so the logs can be read. `KEEP=1` keeps it up either way an
 
 Services (compose project `campaigns-e2e`):
 
-| service | what it is |
-| --- | --- |
-| `app` | the release image on <http://localhost:8080>, migrations run by the entrypoint |
-| `queue` | `campaigns queue:work` |
-| `scheduler` | `campaigns schedule:work` (`campaigns:dispatch-due` every minute) |
-| `mysql` | MySQL 8.4, database `campaigns` |
-| `mailpit` | SMTP on `localhost:1025`, API/UI on <http://localhost:8025> |
+| service     | what it is                                                                     |
+| ----------- | ------------------------------------------------------------------------------ |
+| `app`       | the release image on <http://localhost:8080>, migrations run by the entrypoint |
+| `queue`     | `campaigns queue:work`                                                         |
+| `scheduler` | `campaigns schedule:work` (`campaigns:dispatch-due` every minute)              |
+| `mysql`     | MySQL 8.4, database `campaigns`                                                |
+| `mailpit`   | SMTP on `localhost:1025`, API/UI on <http://localhost:8025>                    |
 
 Mailpit is both the application mailer (`MAIL_MAILER=smtp`, `MAIL_HOST=mailpit`) and the
 campaign SMTP connection the flow creates through the UI, so verification links, password

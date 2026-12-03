@@ -34,14 +34,14 @@ Production self-hosting uses Docker Compose — see [README.md](https://github.c
 ```bash
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test -- --test-threads=2
+cargo test -- --test-threads=1
 npm run types:check
 npm run check
 ```
 
 `npm run types:check` regenerates the route helpers from `resources/routes/manifest.json` and
 then type-checks the pages, so a page importing a helper that no longer exists fails. `cargo test`
-runs the suite on SQLite; pass `--test-threads=2`, because the framework's per-test SQLite copies
+runs the suite on SQLite; pass `--test-threads=1`, because the framework's per-test SQLite copies
 race at boot when every test runs at once (`database is locked`). CI runs it exactly that way.
 
 - Prefer small, focused pull requests

@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] `cargo test -- --test-threads=2` passes (tests added or updated for behavior changes)
+- [ ] `cargo test -- --test-threads=1` passes (tests added or updated for behavior changes)
 - [ ] `cargo clippy --all-targets -- -D warnings` passes
 - [ ] `cargo fmt --check` passes
 - [ ] `npm run types:check` passes

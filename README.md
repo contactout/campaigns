@@ -138,13 +138,13 @@ Internet → Caddy (HTTPS) → app (campaigns binary)
                          → MySQL 8.4
 ```
 
-| Service     | Role                                                            |
-| ----------- | --------------------------------------------------------------- |
-| `caddy`     | TLS termination (Let's Encrypt) → reverse proxy to the app      |
-| `app`       | The `campaigns` binary serving HTTP on 8080                     |
-| `queue`     | `campaigns queue:work` — sends campaign emails                  |
-| `scheduler` | `campaigns schedule:work` — due emails + reply/bounce polling   |
-| `mysql`     | MySQL 8.4                                                       |
+| Service     | Role                                                          |
+| ----------- | ------------------------------------------------------------- |
+| `caddy`     | TLS termination (Let's Encrypt) → reverse proxy to the app    |
+| `app`       | The `campaigns` binary serving HTTP on 8080                   |
+| `queue`     | `campaigns queue:work` — sends campaign emails                |
+| `scheduler` | `campaigns schedule:work` — due emails + reply/bounce polling |
+| `mysql`     | MySQL 8.4                                                     |
 
 Queue, cache, and sessions use the **database** driver (no Redis required).
 
@@ -259,7 +259,7 @@ Optional local mail catcher (e.g. Mailpit) for SMTP connection tests.
 # Quality checks
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
-cargo test -- --test-threads=2
+cargo test -- --test-threads=1
 npm run types:check
 npm run check
 ```

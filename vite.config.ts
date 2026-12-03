@@ -43,6 +43,7 @@ export default defineConfig({
             'node_modules/**',
             'docs-site/**',
             'docs/php-port/**',
+            'docker/e2e/**',
             'public/**',
             'bootstrap/ssr/**',
             'tailwind.config.js',
