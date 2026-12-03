@@ -179,6 +179,29 @@ async fn members_create_a_template(app: Application) -> laravel::Result<()> {
 }
 
 #[laravel::test]
+async fn the_new_template_dialog_creates_a_template_without_a_body(app: Application) -> laravel::Result<()> {
+    let (user, team) = support::member().await?;
+
+    // The New-template dialog posts a name, subject and folder only: the body is written on the
+    // template page it redirects to.
+    let response = app
+        .post(url(&team, "templates"))
+        .acting_as(&user)
+        .form([("name", "Welcome"), ("subject", "Hello there")])
+        .await;
+
+    let template = EmailTemplate::query()
+        .filter(EmailTemplate::team_id.eq(team.id))
+        .first_or_fail()
+        .await?;
+
+    response.assert_redirect_to(url(&team, &format!("templates/{}", template.id)));
+    assert_eq!(template.body, "");
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_template_cannot_be_filed_in_another_teams_folder(app: Application) -> laravel::Result<()> {
     let (user, team) = support::member().await?;
     let other = Team::factory().create().await?;

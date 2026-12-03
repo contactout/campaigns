@@ -18,8 +18,9 @@ pub struct TemplateInput {
     pub name: String,
     #[validate(max_length(255))]
     pub subject: Option<String>,
-    #[validate(required)]
-    pub body: String,
+    /// The New-template dialog creates a template from a name, subject and folder; its body is
+    /// written on the template page, so a request without a body stores an empty one.
+    pub body: Sometimes<String>,
     pub folder_id: Sometimes<Option<i64>>,
     pub is_draft: Sometimes<bool>,
 }
@@ -48,7 +49,7 @@ impl TemplateInput {
         TemplateData {
             name: self.name,
             subject: self.subject,
-            body: self.body,
+            body: self.body.present().cloned().unwrap_or_default(),
             folder_id: self.folder_id.present().copied(),
             is_draft: self.is_draft.present().copied(),
         }
