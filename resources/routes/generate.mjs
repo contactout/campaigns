@@ -31,7 +31,15 @@ const BINDINGS = {
     user: 'id',
 };
 
-const RESERVED = new Set(['switch', 'delete', 'default', 'new', 'function', 'import', 'export']);
+const RESERVED = new Set([
+    'switch',
+    'delete',
+    'default',
+    'new',
+    'function',
+    'import',
+    'export',
+]);
 
 export function generate() {
     const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
@@ -92,7 +100,10 @@ function writeNode(node, dir, path) {
         lines.push('', ...routeFunction(ident, route));
 
         const child = node.children.get(route.fn);
-        members.push([route.fn, child ? `Object.assign(${ident}, ${ident}Routes)` : ident]);
+        members.push([
+            route.fn,
+            child ? `Object.assign(${ident}, ${ident}Routes)` : ident,
+        ]);
     }
 
     const name = path.length ? identifier(path.at(-1)) : 'routes';
@@ -106,11 +117,13 @@ function writeNode(node, dir, path) {
 }
 
 function routeFunction(ident, route) {
-    const params = [...route.uri.matchAll(/\{(\w+)(?::(\w+))?(\?)?\}/g)].map((match) => ({
-        name: match[1],
-        key: match[2] ?? BINDINGS[match[1]],
-        optional: Boolean(match[3]),
-    }));
+    const params = [...route.uri.matchAll(/\{(\w+)(?::(\w+))?(\?)?\}/g)].map(
+        (match) => ({
+            name: match[1],
+            key: match[2] ?? BINDINGS[match[1]],
+            optional: Boolean(match[3]),
+        }),
+    );
     const url = route.uri.replace(/\{(\w+):\w+\}/g, '{$1}');
     const method = route.methods[0];
     const argsType = argumentType(params);
@@ -123,7 +136,9 @@ function routeFunction(ident, route) {
     const formOptions = spoof
         ? `{ [options?.mergeQuery ? 'mergeQuery' : 'query']: { _method: '${method.toUpperCase()}', ...(options?.query ?? options?.mergeQuery ?? {}) } }`
         : 'options';
-    const formCall = params.length ? `(args, ${formOptions})` : `(${formOptions})`;
+    const formCall = params.length
+        ? `(args, ${formOptions})`
+        : `(${formOptions})`;
 
     const lines = [
         `/** @route '${route.uri}' */`,
@@ -162,7 +177,9 @@ function routeFunction(ident, route) {
         lines.push(
             `    if (Array.isArray(args)) {`,
             `        args = {`,
-            ...params.map((param, index) => `            ${param.name}: args[${index}],`),
+            ...params.map(
+                (param, index) => `            ${param.name}: args[${index}],`,
+            ),
             `        }`,
             `    }`,
             '',
@@ -227,15 +244,22 @@ function argumentType(params) {
         return '';
     }
 
-    const type = (param) => (param.key ? `string | number | { ${param.key}: string | number }` : 'string | number');
+    const type = (param) =>
+        param.key
+            ? `string | number | { ${param.key}: string | number }`
+            : 'string | number';
     const object = `{ ${params.map((param) => `${param.name}${param.optional ? '?' : ''}: ${type(param)}`).join(', ')} }`;
     const tuple = `[${params.map((param) => `${param.name}: ${type(param)}`).join(', ')}]`;
 
-    return params.length === 1 ? `${object} | ${tuple} | ${type(params[0])}` : `${object} | ${tuple}`;
+    return params.length === 1
+        ? `${object} | ${tuple} | ${type(params[0])}`
+        : `${object} | ${tuple}`;
 }
 
 function identifier(name) {
-    const camel = name.replace(/[-_](\w)/g, (_, letter) => letter.toUpperCase());
+    const camel = name.replace(/[-_](\w)/g, (_, letter) =>
+        letter.toUpperCase(),
+    );
 
     return RESERVED.has(camel) ? `${camel}Method` : camel;
 }

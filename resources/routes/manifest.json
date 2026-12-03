@@ -1,711 +1,487 @@
 [
- {
-  "name": "home",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/"
- },
- {
-  "name": "verification.send",
-  "methods": [
-   "post"
-  ],
-  "uri": "/email/verification-notification"
- },
- {
-  "name": "verification.notice",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/email/verify"
- },
- {
-  "name": "verification.verify",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/email/verify/{id}/{hash}"
- },
- {
-  "name": "password.request",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/forgot-password"
- },
- {
-  "name": "password.email",
-  "methods": [
-   "post"
-  ],
-  "uri": "/forgot-password"
- },
- {
-  "name": "invitations.decline",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/invitations/{invitation}"
- },
- {
-  "name": "invitations.accept",
-  "methods": [
-   "post"
-  ],
-  "uri": "/invitations/{invitation}/accept"
- },
- {
-  "name": "login",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/login"
- },
- {
-  "name": "login.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/login"
- },
- {
-  "name": "logout",
-  "methods": [
-   "post"
-  ],
-  "uri": "/logout"
- },
- {
-  "name": "mailer-connections.oauth.google.callback",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/oauth/google/callback"
- },
- {
-  "name": "mailer-connections.oauth.microsoft.callback",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/oauth/microsoft/callback"
- },
- {
-  "name": "register",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/register"
- },
- {
-  "name": "register.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/register"
- },
- {
-  "name": "password.update",
-  "methods": [
-   "post"
-  ],
-  "uri": "/reset-password"
- },
- {
-  "name": "password.reset",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/reset-password/{token}"
- },
- {
-  "name": "appearance.edit",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/settings/appearance"
- },
- {
-  "name": "user-password.update",
-  "methods": [
-   "put"
-  ],
-  "uri": "/settings/password"
- },
- {
-  "name": "profile.edit",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/settings/profile"
- },
- {
-  "name": "profile.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/settings/profile"
- },
- {
-  "name": "profile.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/settings/profile"
- },
- {
-  "name": "security.edit",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/settings/security"
- },
- {
-  "name": "teams.index",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/settings/teams"
- },
- {
-  "name": "teams.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/settings/teams"
- },
- {
-  "name": "teams.edit",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/settings/teams/{team}"
- },
- {
-  "name": "teams.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/settings/teams/{team}"
- },
- {
-  "name": "teams.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/settings/teams/{team}"
- },
- {
-  "name": "teams.invitations.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/settings/teams/{team}/invitations"
- },
- {
-  "name": "teams.invitations.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/settings/teams/{team}/invitations/{invitation}"
- },
- {
-  "name": "teams.leave",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/settings/teams/{team}/leave"
- },
- {
-  "name": "teams.members.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/settings/teams/{team}/members/{user}"
- },
- {
-  "name": "teams.members.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/settings/teams/{team}/members/{user}"
- },
- {
-  "name": "teams.switch",
-  "methods": [
-   "post"
-  ],
-  "uri": "/settings/teams/{team}/switch"
- },
- {
-  "name": "tracking.click",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/t/c/{hash}"
- },
- {
-  "name": "tracking.open",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/t/o/{campaignEmail:tracker}"
- },
- {
-  "name": "unsubscribe.done",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/unsubscribe/done"
- },
- {
-  "name": "unsubscribe.show",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/unsubscribe/{recipient}"
- },
- {
-  "name": "unsubscribe.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/unsubscribe/{recipient}"
- },
- {
-  "name": "password.confirm",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/user/confirm-password"
- },
- {
-  "name": "password.confirm.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/user/confirm-password"
- },
- {
-  "name": "password.confirmation",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/user/confirmed-password-status"
- },
- {
-  "name": "campaigns.index",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/campaigns"
- },
- {
-  "name": "campaigns.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/campaigns"
- },
- {
-  "name": "campaigns.show",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}"
- },
- {
-  "name": "campaigns.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}"
- },
- {
-  "name": "campaigns.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}"
- },
- {
-  "name": "campaigns.archive",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/archive"
- },
- {
-  "name": "campaigns.duplicate",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/duplicate"
- },
- {
-  "name": "campaigns.recipients.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/recipients"
- },
- {
-  "name": "campaigns.recipients.bulk-destroy",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/recipients/bulk-destroy"
- },
- {
-  "name": "campaigns.recipients.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/recipients/{recipient}"
- },
- {
-  "name": "campaigns.start",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/start"
- },
- {
-  "name": "campaigns.steps.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/steps"
- },
- {
-  "name": "campaigns.steps.reorder",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/steps/reorder"
- },
- {
-  "name": "campaigns.steps.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/steps/{step}"
- },
- {
-  "name": "campaigns.steps.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/steps/{step}"
- },
- {
-  "name": "campaigns.stop",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/campaigns/{campaign}/stop"
- },
- {
-  "name": "contact-fields.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/contact-fields"
- },
- {
-  "name": "contact-fields.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/contact-fields/{field}"
- },
- {
-  "name": "contact-fields.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/contact-fields/{field}"
- },
- {
-  "name": "contacts.index",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/contacts"
- },
- {
-  "name": "contacts.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/contacts"
- },
- {
-  "name": "contacts.imports.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/contacts/imports"
- },
- {
-  "name": "contacts.show",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/contacts/{contact}"
- },
- {
-  "name": "contacts.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/contacts/{contact}"
- },
- {
-  "name": "contacts.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/contacts/{contact}"
- },
- {
-  "name": "contacts.cell",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/contacts/{contact}/cell"
- },
- {
-  "name": "contacts.property",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/contacts/{contact}/property"
- },
- {
-  "name": "dashboard",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/dashboard"
- },
- {
-  "name": "folders.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/folders"
- },
- {
-  "name": "folders.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/folders/{folder}"
- },
- {
-  "name": "folders.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/folders/{folder}"
- },
- {
-  "name": "lists.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/lists"
- },
- {
-  "name": "lists.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/lists/{list}"
- },
- {
-  "name": "lists.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/lists/{list}"
- },
- {
-  "name": "lists.contacts.attach",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/lists/{list}/contacts"
- },
- {
-  "name": "lists.contacts.detach",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/lists/{list}/contacts/{contact}"
- },
- {
-  "name": "mailer-connections.index",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/mailer-connections"
- },
- {
-  "name": "mailer-connections.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/mailer-connections"
- },
- {
-  "name": "mailer-connections.oauth.redirect",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/mailer-connections/oauth/{provider}"
- },
- {
-  "name": "mailer-connections.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/mailer-connections/{mailerConnection}"
- },
- {
-  "name": "mailer-connections.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/mailer-connections/{mailerConnection}"
- },
- {
-  "name": "mailer-connections.signature.update",
-  "methods": [
-   "put"
-  ],
-  "uri": "/{current_team}/mailer-connections/{mailerConnection}/signature"
- },
- {
-  "name": "mailer-connections.verify",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/mailer-connections/{mailerConnection}/verify"
- },
- {
-  "name": "placeholders.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/placeholders/{placeholder}"
- },
- {
-  "name": "placeholders.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/placeholders/{placeholder}"
- },
- {
-  "name": "signatures.index",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/signatures"
- },
- {
-  "name": "signatures.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/signatures"
- },
- {
-  "name": "signatures.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/signatures/{signature}"
- },
- {
-  "name": "signatures.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/signatures/{signature}"
- },
- {
-  "name": "templates.index",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/templates"
- },
- {
-  "name": "templates.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/templates"
- },
- {
-  "name": "templates.show",
-  "methods": [
-   "get",
-   "head"
-  ],
-  "uri": "/{current_team}/templates/{template}"
- },
- {
-  "name": "templates.update",
-  "methods": [
-   "patch"
-  ],
-  "uri": "/{current_team}/templates/{template}"
- },
- {
-  "name": "templates.destroy",
-  "methods": [
-   "delete"
-  ],
-  "uri": "/{current_team}/templates/{template}"
- },
- {
-  "name": "placeholders.store",
-  "methods": [
-   "post"
-  ],
-  "uri": "/{current_team}/templates/{template}/placeholders"
- }
+    {
+        "name": "home",
+        "methods": ["get", "head"],
+        "uri": "/"
+    },
+    {
+        "name": "verification.send",
+        "methods": ["post"],
+        "uri": "/email/verification-notification"
+    },
+    {
+        "name": "verification.notice",
+        "methods": ["get", "head"],
+        "uri": "/email/verify"
+    },
+    {
+        "name": "verification.verify",
+        "methods": ["get", "head"],
+        "uri": "/email/verify/{id}/{hash}"
+    },
+    {
+        "name": "password.request",
+        "methods": ["get", "head"],
+        "uri": "/forgot-password"
+    },
+    {
+        "name": "password.email",
+        "methods": ["post"],
+        "uri": "/forgot-password"
+    },
+    {
+        "name": "invitations.decline",
+        "methods": ["delete"],
+        "uri": "/invitations/{invitation}"
+    },
+    {
+        "name": "invitations.accept",
+        "methods": ["post"],
+        "uri": "/invitations/{invitation}/accept"
+    },
+    {
+        "name": "login",
+        "methods": ["get", "head"],
+        "uri": "/login"
+    },
+    {
+        "name": "login.store",
+        "methods": ["post"],
+        "uri": "/login"
+    },
+    {
+        "name": "logout",
+        "methods": ["post"],
+        "uri": "/logout"
+    },
+    {
+        "name": "mailer-connections.oauth.google.callback",
+        "methods": ["get", "head"],
+        "uri": "/oauth/google/callback"
+    },
+    {
+        "name": "mailer-connections.oauth.microsoft.callback",
+        "methods": ["get", "head"],
+        "uri": "/oauth/microsoft/callback"
+    },
+    {
+        "name": "register",
+        "methods": ["get", "head"],
+        "uri": "/register"
+    },
+    {
+        "name": "register.store",
+        "methods": ["post"],
+        "uri": "/register"
+    },
+    {
+        "name": "password.update",
+        "methods": ["post"],
+        "uri": "/reset-password"
+    },
+    {
+        "name": "password.reset",
+        "methods": ["get", "head"],
+        "uri": "/reset-password/{token}"
+    },
+    {
+        "name": "appearance.edit",
+        "methods": ["get", "head"],
+        "uri": "/settings/appearance"
+    },
+    {
+        "name": "user-password.update",
+        "methods": ["put"],
+        "uri": "/settings/password"
+    },
+    {
+        "name": "profile.edit",
+        "methods": ["get", "head"],
+        "uri": "/settings/profile"
+    },
+    {
+        "name": "profile.update",
+        "methods": ["patch"],
+        "uri": "/settings/profile"
+    },
+    {
+        "name": "profile.destroy",
+        "methods": ["delete"],
+        "uri": "/settings/profile"
+    },
+    {
+        "name": "security.edit",
+        "methods": ["get", "head"],
+        "uri": "/settings/security"
+    },
+    {
+        "name": "teams.index",
+        "methods": ["get", "head"],
+        "uri": "/settings/teams"
+    },
+    {
+        "name": "teams.store",
+        "methods": ["post"],
+        "uri": "/settings/teams"
+    },
+    {
+        "name": "teams.edit",
+        "methods": ["get", "head"],
+        "uri": "/settings/teams/{team}"
+    },
+    {
+        "name": "teams.update",
+        "methods": ["patch"],
+        "uri": "/settings/teams/{team}"
+    },
+    {
+        "name": "teams.destroy",
+        "methods": ["delete"],
+        "uri": "/settings/teams/{team}"
+    },
+    {
+        "name": "teams.invitations.store",
+        "methods": ["post"],
+        "uri": "/settings/teams/{team}/invitations"
+    },
+    {
+        "name": "teams.invitations.destroy",
+        "methods": ["delete"],
+        "uri": "/settings/teams/{team}/invitations/{invitation}"
+    },
+    {
+        "name": "teams.leave",
+        "methods": ["delete"],
+        "uri": "/settings/teams/{team}/leave"
+    },
+    {
+        "name": "teams.members.update",
+        "methods": ["patch"],
+        "uri": "/settings/teams/{team}/members/{user}"
+    },
+    {
+        "name": "teams.members.destroy",
+        "methods": ["delete"],
+        "uri": "/settings/teams/{team}/members/{user}"
+    },
+    {
+        "name": "teams.switch",
+        "methods": ["post"],
+        "uri": "/settings/teams/{team}/switch"
+    },
+    {
+        "name": "tracking.click",
+        "methods": ["get", "head"],
+        "uri": "/t/c/{hash}"
+    },
+    {
+        "name": "tracking.open",
+        "methods": ["get", "head"],
+        "uri": "/t/o/{campaignEmail:tracker}"
+    },
+    {
+        "name": "unsubscribe.done",
+        "methods": ["get", "head"],
+        "uri": "/unsubscribe/done"
+    },
+    {
+        "name": "unsubscribe.show",
+        "methods": ["get", "head"],
+        "uri": "/unsubscribe/{recipient}"
+    },
+    {
+        "name": "unsubscribe.store",
+        "methods": ["post"],
+        "uri": "/unsubscribe/{recipient}"
+    },
+    {
+        "name": "password.confirm",
+        "methods": ["get", "head"],
+        "uri": "/user/confirm-password"
+    },
+    {
+        "name": "password.confirm.store",
+        "methods": ["post"],
+        "uri": "/user/confirm-password"
+    },
+    {
+        "name": "password.confirmation",
+        "methods": ["get", "head"],
+        "uri": "/user/confirmed-password-status"
+    },
+    {
+        "name": "campaigns.index",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/campaigns"
+    },
+    {
+        "name": "campaigns.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/campaigns"
+    },
+    {
+        "name": "campaigns.show",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/campaigns/{campaign}"
+    },
+    {
+        "name": "campaigns.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/campaigns/{campaign}"
+    },
+    {
+        "name": "campaigns.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/campaigns/{campaign}"
+    },
+    {
+        "name": "campaigns.archive",
+        "methods": ["post"],
+        "uri": "/{current_team}/campaigns/{campaign}/archive"
+    },
+    {
+        "name": "campaigns.duplicate",
+        "methods": ["post"],
+        "uri": "/{current_team}/campaigns/{campaign}/duplicate"
+    },
+    {
+        "name": "campaigns.recipients.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/campaigns/{campaign}/recipients"
+    },
+    {
+        "name": "campaigns.recipients.bulk-destroy",
+        "methods": ["post"],
+        "uri": "/{current_team}/campaigns/{campaign}/recipients/bulk-destroy"
+    },
+    {
+        "name": "campaigns.recipients.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/campaigns/{campaign}/recipients/{recipient}"
+    },
+    {
+        "name": "campaigns.start",
+        "methods": ["post"],
+        "uri": "/{current_team}/campaigns/{campaign}/start"
+    },
+    {
+        "name": "campaigns.steps.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/campaigns/{campaign}/steps"
+    },
+    {
+        "name": "campaigns.steps.reorder",
+        "methods": ["post"],
+        "uri": "/{current_team}/campaigns/{campaign}/steps/reorder"
+    },
+    {
+        "name": "campaigns.steps.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/campaigns/{campaign}/steps/{step}"
+    },
+    {
+        "name": "campaigns.steps.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/campaigns/{campaign}/steps/{step}"
+    },
+    {
+        "name": "campaigns.stop",
+        "methods": ["post"],
+        "uri": "/{current_team}/campaigns/{campaign}/stop"
+    },
+    {
+        "name": "contact-fields.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/contact-fields"
+    },
+    {
+        "name": "contact-fields.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/contact-fields/{field}"
+    },
+    {
+        "name": "contact-fields.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/contact-fields/{field}"
+    },
+    {
+        "name": "contacts.index",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/contacts"
+    },
+    {
+        "name": "contacts.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/contacts"
+    },
+    {
+        "name": "contacts.imports.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/contacts/imports"
+    },
+    {
+        "name": "contacts.show",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/contacts/{contact}"
+    },
+    {
+        "name": "contacts.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/contacts/{contact}"
+    },
+    {
+        "name": "contacts.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/contacts/{contact}"
+    },
+    {
+        "name": "contacts.cell",
+        "methods": ["patch"],
+        "uri": "/{current_team}/contacts/{contact}/cell"
+    },
+    {
+        "name": "contacts.property",
+        "methods": ["patch"],
+        "uri": "/{current_team}/contacts/{contact}/property"
+    },
+    {
+        "name": "dashboard",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/dashboard"
+    },
+    {
+        "name": "folders.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/folders"
+    },
+    {
+        "name": "folders.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/folders/{folder}"
+    },
+    {
+        "name": "folders.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/folders/{folder}"
+    },
+    {
+        "name": "lists.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/lists"
+    },
+    {
+        "name": "lists.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/lists/{list}"
+    },
+    {
+        "name": "lists.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/lists/{list}"
+    },
+    {
+        "name": "lists.contacts.attach",
+        "methods": ["post"],
+        "uri": "/{current_team}/lists/{list}/contacts"
+    },
+    {
+        "name": "lists.contacts.detach",
+        "methods": ["delete"],
+        "uri": "/{current_team}/lists/{list}/contacts/{contact}"
+    },
+    {
+        "name": "mailer-connections.index",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/mailer-connections"
+    },
+    {
+        "name": "mailer-connections.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/mailer-connections"
+    },
+    {
+        "name": "mailer-connections.oauth.redirect",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/mailer-connections/oauth/{provider}"
+    },
+    {
+        "name": "mailer-connections.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/mailer-connections/{mailerConnection}"
+    },
+    {
+        "name": "mailer-connections.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/mailer-connections/{mailerConnection}"
+    },
+    {
+        "name": "mailer-connections.signature.update",
+        "methods": ["put"],
+        "uri": "/{current_team}/mailer-connections/{mailerConnection}/signature"
+    },
+    {
+        "name": "mailer-connections.verify",
+        "methods": ["post"],
+        "uri": "/{current_team}/mailer-connections/{mailerConnection}/verify"
+    },
+    {
+        "name": "placeholders.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/placeholders/{placeholder}"
+    },
+    {
+        "name": "placeholders.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/placeholders/{placeholder}"
+    },
+    {
+        "name": "signatures.index",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/signatures"
+    },
+    {
+        "name": "signatures.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/signatures"
+    },
+    {
+        "name": "signatures.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/signatures/{signature}"
+    },
+    {
+        "name": "signatures.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/signatures/{signature}"
+    },
+    {
+        "name": "templates.index",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/templates"
+    },
+    {
+        "name": "templates.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/templates"
+    },
+    {
+        "name": "templates.show",
+        "methods": ["get", "head"],
+        "uri": "/{current_team}/templates/{template}"
+    },
+    {
+        "name": "templates.update",
+        "methods": ["patch"],
+        "uri": "/{current_team}/templates/{template}"
+    },
+    {
+        "name": "templates.destroy",
+        "methods": ["delete"],
+        "uri": "/{current_team}/templates/{template}"
+    },
+    {
+        "name": "placeholders.store",
+        "methods": ["post"],
+        "uri": "/{current_team}/templates/{template}/placeholders"
+    }
 ]
