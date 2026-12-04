@@ -127,6 +127,14 @@ Register these redirect URIs in Google Cloud / Azure app settings:
 
 Then recreate containers: `docker compose up -d`.
 
+## Performance
+
+Compared with the PHP release on the same hardware, database and data (app pinned to 2 CPUs):
+the open-tracking pixel and click redirect serve 1.4-5.3x the requests per second, the login
+page 2.5-7x, authenticated pages 0.9-1.3x (they wait on MySQL), and one queue worker sends
+2,000 campaign emails in 90 s instead of 239 s. The image is 248 MB instead of 1.63 GB.
+Method and full tables: [bench/RESULTS.md](bench/RESULTS.md).
+
 ## Architecture
 
 See [docs/architecture.md](docs/architecture.md) for the domain model and sending pipeline.

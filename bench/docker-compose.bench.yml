@@ -1,0 +1,160 @@
+# Benchmark stack: one MySQL, one Mailpit, and both app images under exclusive
+# profiles. `--profile php` starts the PHP image, `--profile rust` the Rust one;
+# both publish :8080, so they are never up at the same time.
+#
+# The app container matches the task's limits (2 CPUs / 2 GB). MySQL gets 2 CPUs;
+# the load generator runs on the host, pinned to the remaining cores.
+name: campaigns-bench
+
+x-app-env: &app-env
+    APP_NAME: Campaigns
+    APP_ENV: production
+    APP_DEBUG: 'false'
+    # A throwaway key for the local benchmark stack only; never reuse it.
+    APP_KEY: 'base64:HoyJwfB+bPJ7aJ5L0WLi7KRUOB2BN/yJkCRKsMa0q1U='
+    APP_URL: http://127.0.0.1:8080
+    REGISTRATION_ENABLED: 'false'
+    LOG_CHANNEL: stderr
+    LOG_LEVEL: warning
+
+    DB_CONNECTION: mysql
+    DB_HOST: mysql
+    DB_PORT: '3306'
+    DB_DATABASE: campaigns
+    DB_USERNAME: campaigns
+    DB_PASSWORD: campaigns
+
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+    QUEUE_CONNECTION: database
+
+    MAIL_MAILER: log
+    MAIL_FROM_ADDRESS: no-reply@campaigns.test
+    MAIL_FROM_NAME: Campaigns
+
+x-app: &app
+    profiles: ['none']
+    restart: unless-stopped
+    cpus: 2
+    cpuset: '0-1'
+    mem_limit: 2g
+    environment: *app-env
+    depends_on:
+        mysql:
+            condition: service_healthy
+
+services:
+    mysql:
+        image: mysql:8.4
+        container_name: bench-mysql
+        cpus: 2
+        cpuset: '2-3'
+        restart: 'no'
+        environment:
+            MYSQL_DATABASE: campaigns
+            MYSQL_USER: campaigns
+            MYSQL_PASSWORD: campaigns
+            MYSQL_ROOT_PASSWORD: root
+        volumes:
+            - mysql_data:/var/lib/mysql
+        healthcheck:
+            test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -proot || exit 1']
+            interval: 3s
+            timeout: 5s
+            retries: 40
+            start_period: 10s
+
+    mailpit:
+        image: axllent/mailpit:latest
+        container_name: bench-mailpit
+        restart: 'no'
+        cpus: 2
+        environment:
+            MP_SMTP_AUTH_ACCEPT_ANY: 1
+            MP_SMTP_AUTH_ALLOW_INSECURE: 1
+            MP_MAX_MESSAGES: 100000
+        ports:
+            - '8025:8025'
+            - '1025:1025'
+
+    php-app:
+        <<: *app
+        profiles: [php]
+        image: campaigns:php
+        container_name: bench-php-app
+        ports:
+            - '8080:8080'
+        volumes:
+            - ./:/bench:ro
+            - ./nginx-bench.conf:/etc/nginx/conf.d/zz-bench.conf:ro
+
+    php-queue:
+        <<: *app
+        profiles: [php]
+        image: campaigns:php
+        container_name: bench-php-queue
+        environment:
+            <<: *app-env
+            CONTAINER_ROLE: queue
+        command: ['php', 'artisan', 'queue:work', 'database', '--sleep=1', '--tries=3', '--timeout=120', '--max-time=3600']
+        depends_on:
+            mysql:
+                condition: service_healthy
+            php-app:
+                condition: service_healthy
+
+    php-scheduler:
+        <<: *app
+        profiles: [php]
+        image: campaigns:php
+        container_name: bench-php-scheduler
+        environment:
+            <<: *app-env
+            CONTAINER_ROLE: scheduler
+        command: ['php', 'artisan', 'schedule:work']
+        depends_on:
+            mysql:
+                condition: service_healthy
+            php-app:
+                condition: service_healthy
+
+    rust-app:
+        <<: *app
+        profiles: [rust]
+        image: campaigns:rust
+        container_name: bench-rust-app
+        ports:
+            - '8080:8080'
+
+    rust-queue:
+        <<: *app
+        profiles: [rust]
+        image: campaigns:rust
+        container_name: bench-rust-queue
+        environment:
+            <<: *app-env
+            CONTAINER_ROLE: queue
+        command: ['campaigns', 'queue:work']
+        depends_on:
+            mysql:
+                condition: service_healthy
+            rust-app:
+                condition: service_healthy
+
+    rust-scheduler:
+        <<: *app
+        profiles: [rust]
+        image: campaigns:rust
+        container_name: bench-rust-scheduler
+        environment:
+            <<: *app-env
+            CONTAINER_ROLE: scheduler
+        command: ['campaigns', 'schedule:work']
+        depends_on:
+            mysql:
+                condition: service_healthy
+            rust-app:
+                condition: service_healthy
+
+volumes:
+    mysql_data:
