@@ -14,8 +14,8 @@ use crate::actions::campaigns::{
     stop_campaign, update_campaign,
 };
 use crate::models::{
-    Campaign, CampaignEmail, CampaignSettings, CampaignStatus, CampaignStep, Contact, ContactIdentity,
-    ContactIdentityType, ContactList, ContactStatus, CurrentTeam, EmailStatus, EmailTemplate, MailerConnection,
+    Campaign, CampaignSettings, CampaignStatus, CampaignStep, Contact, ContactIdentity, ContactIdentityType,
+    ContactList, ContactStatus, CurrentTeam, EmailStatus, EmailTemplate, MailerConnection,
     MailerConnectionDisplayStatus, Recipient, RecipientStatus, Signature, User,
 };
 use crate::support::merge_fields;
@@ -284,12 +284,14 @@ pub async fn show(
         None => None,
     };
 
-    let history_steps: Vec<i64> = CampaignEmail::query()
+    let history_steps: Vec<i64> = db::table("campaign_emails")
+        .select(["campaign_step_id"])
+        .distinct()
         .filter(
-            CampaignEmail::campaign_id.eq(campaign.id)
-                & CampaignEmail::status.is_not_in([EmailStatus::Pending, EmailStatus::Scheduled]),
+            db::col("campaign_id").eq(campaign.id)
+                & db::col("status").is_not_in([EmailStatus::Pending.label(), EmailStatus::Scheduled.label()]),
         )
-        .pluck(CampaignEmail::campaign_step_id)
+        .pluck("campaign_step_id")
         .await?;
     let with_history: BTreeSet<i64> = history_steps.into_iter().collect();
 
@@ -323,18 +325,20 @@ pub async fn show(
         .map(|recipient| recipient.contact_id)
         .collect();
     let contacts: BTreeMap<i64, (Contact, Option<String>)> = {
-        let mut found = BTreeMap::new();
-
-        for contact in Contact::query()
+        let found = Contact::query()
             .filter(Contact::team_id.eq(team.id) & Contact::id.is_in(contact_ids))
             .get()
-            .await?
-        {
-            let email = contact.email().await?;
-            found.insert(contact.id, (contact, email));
-        }
+            .await?;
+        let ids: Vec<i64> = found.iter().map(|contact| contact.id).collect();
+        let mut emails = Contact::emails_of(&ids).await?;
 
         found
+            .into_iter()
+            .map(|contact| {
+                let email = emails.remove(&contact.id);
+                (contact.id, (contact, email))
+            })
+            .collect()
     };
 
     let recipients = recipients.map(|recipient| {
@@ -349,21 +353,24 @@ pub async fn show(
         .filter(Recipient::campaign_id.eq(campaign.id))
         .select_column(Recipient::contact_id);
 
-    let mut available_contacts = Vec::new();
-
-    for contact in Contact::query()
+    let available = Contact::query()
         .filter(Contact::for_team(team.id) & Contact::id.is_not_in(in_campaign))
         .order_by(Contact::name)
         .limit(200)
         .get()
-        .await?
-    {
-        available_contacts.push(json!({
-            "id": contact.id,
-            "name": contact.name,
-            "email": contact.email().await?,
-        }));
-    }
+        .await?;
+    let available_ids: Vec<i64> = available.iter().map(|contact| contact.id).collect();
+    let mut available_emails = Contact::emails_of(&available_ids).await?;
+    let available_contacts: Vec<Value> = available
+        .into_iter()
+        .map(|contact| {
+            json!({
+                "id": contact.id,
+                "name": contact.name,
+                "email": available_emails.remove(&contact.id),
+            })
+        })
+        .collect();
 
     let lists = ContactList::query()
         .filter(ContactList::for_team(team.id))
@@ -430,14 +437,14 @@ pub async fn show(
         })
         .collect::<Vec<_>>();
 
-    let emails = || CampaignEmail::query().filter(CampaignEmail::campaign_id.eq(campaign.id));
+    let totals = email_totals(campaign.id).await?;
 
     let stats = json!({
         "steps_count": steps.len(),
         "recipients_count": recipients_count,
-        "emails_sent": emails().filter(CampaignEmail::dispatched_at.is_not_null()).count().await?,
-        "emails_failed": emails().filter(CampaignEmail::status.eq(EmailStatus::Failed)).count().await?,
-        "opened": emails().filter(CampaignEmail::opened_at.is_not_null()).count().await?,
+        "emails_sent": totals.sent,
+        "emails_failed": totals.failed,
+        "opened": totals.opened,
         "clicked": clicked(campaign.id).await?,
         "unsubscribed": unsubscribed(campaign.id).await?,
     });
@@ -575,21 +582,63 @@ async fn recipient_engagement(campaign_id: i64, recipient_ids: &[i64]) -> larave
         return Ok(engagement);
     }
 
-    let emails = CampaignEmail::query()
-        .filter(CampaignEmail::campaign_id.eq(campaign_id) & CampaignEmail::recipient_id.is_in(recipient_ids.to_vec()))
+    let bounced = EmailStatus::Bounced.label();
+    let rows: Vec<(i64, i64, i64, i64, i64)> = db::table("campaign_emails")
+        .select([
+            db::col("recipient_id").alias("recipient_id"),
+            db::raw!("count(case when dispatched_at is not null then 1 end)").alias("sent"),
+            db::raw!("count(case when opened_at is not null then 1 end)").alias("opened"),
+            db::raw!("count(case when replied_at is not null then 1 end)").alias("replied"),
+            db::raw!("count(case when status = {bounced} then 1 end)").alias("bounced"),
+        ])
+        .filter(db::col("campaign_id").eq(campaign_id) & db::col("recipient_id").is_in(recipient_ids.to_vec()))
+        .group_by(["recipient_id"])
         .get()
         .await?;
 
-    for email in emails {
-        let entry = engagement.entry(email.recipient_id).or_default();
-
-        entry.sent += i64::from(email.dispatched_at.is_some());
-        entry.opened += i64::from(email.opened_at.is_some());
-        entry.replied += i64::from(email.replied_at.is_some());
-        entry.bounced += i64::from(email.status == EmailStatus::Bounced);
+    for (recipient_id, sent, opened, replied, bounced) in rows {
+        engagement.insert(
+            recipient_id,
+            Engagement {
+                sent,
+                opened,
+                replied,
+                bounced,
+            },
+        );
     }
 
     Ok(engagement)
+}
+
+#[derive(db::FromRow)]
+struct EmailTotals {
+    sent: i64,
+    failed: i64,
+    opened: i64,
+}
+
+/// The campaign's sent, failed and opened email counts in one pass over its emails.
+async fn email_totals(campaign_id: i64) -> laravel::Result<EmailTotals> {
+    let failed = EmailStatus::Failed.label();
+
+    let totals = db::query!(
+        "SELECT
+            count(case when dispatched_at is not null then 1 end) as sent,
+            count(case when status = {failed} then 1 end) as failed,
+            count(case when opened_at is not null then 1 end) as opened
+        FROM campaign_emails WHERE campaign_id = {campaign_id}"
+    )
+    .select_as::<EmailTotals>()
+    .await?
+    .into_iter()
+    .next();
+
+    Ok(totals.unwrap_or(EmailTotals {
+        sent: 0,
+        failed: 0,
+        opened: 0,
+    }))
 }
 
 /// Counts the campaign's recipients whose contact is flagged do-not-contact.

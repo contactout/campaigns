@@ -64,6 +64,31 @@ impl Contact {
     pub async fn email(&self) -> laravel::Result<Option<String>> {
         self.identity(ContactIdentityType::Email).await
     }
+
+    /// The email of each given contact in one query, for pages that list many contacts; a
+    /// contact without an email identity is absent from the map.
+    pub async fn emails_of(contact_ids: &[i64]) -> laravel::Result<std::collections::BTreeMap<i64, String>> {
+        if contact_ids.is_empty() {
+            return Ok(std::collections::BTreeMap::new());
+        }
+
+        let rows: Vec<(i64, String)> = laravel::db::table("contact_identities")
+            .select(["contact_id", "normalized_value"])
+            .filter(
+                laravel::db::col("contact_id").is_in(contact_ids.to_vec())
+                    & laravel::db::col("identity_type").eq("email"),
+            )
+            .order_by("id")
+            .get()
+            .await?;
+
+        let mut emails = std::collections::BTreeMap::new();
+        for (contact_id, email) in rows {
+            emails.entry(contact_id).or_insert(email);
+        }
+
+        Ok(emails)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, laravel::prelude::Enum)]
