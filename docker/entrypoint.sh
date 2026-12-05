@@ -7,47 +7,18 @@ log() {
     printf '%s\n' "[entrypoint] $*"
 }
 
-wait_for_db() {
-    if [ -z "${DB_HOST:-}" ] || [ "${DB_CONNECTION:-}" = "sqlite" ]; then
-        return 0
-    fi
+cd /app
+mkdir -p storage/app storage/logs
 
-    log "Waiting for database at ${DB_HOST}:${DB_PORT:-3306}..."
-    i=0
-    export MYSQL_PWD="${DB_PASSWORD:-}"
-    until mysqladmin ping \
-        -h"${DB_HOST}" \
-        -P"${DB_PORT:-3306}" \
-        -u"${DB_USERNAME:-root}" \
-        --silent
-    do
-        i=$((i + 1))
-        if [ "$i" -ge 60 ]; then
-            log "Database did not become ready in time."
-            exit 1
-        fi
-        sleep 2
-    done
-    unset MYSQL_PWD
-    log "Database is ready."
-}
-
-cd /var/www/html
-
-# Ensure writable runtime dirs exist (named volumes may replace image dirs).
-mkdir -p \
-    storage/framework/cache/data \
-    storage/framework/sessions \
-    storage/framework/views \
-    storage/logs \
-    storage/app/public \
-    bootstrap/cache
-
-if [ "$(id -u)" = "0" ]; then
-    chown -R www-data:www-data storage bootstrap/cache || true
-fi
-
-wait_for_db
+# Installs upgraded from the PHP image keep LOG_CHANNEL=stack (or single), which this
+# application rejects; container logs go to stderr either way...
+case "${LOG_CHANNEL:-stderr}" in
+    stderr|stdout|daily|laravel-cloud-socket) ;;
+    *)
+        log "LOG_CHANNEL=${LOG_CHANNEL} is a PHP log channel; using stderr."
+        export LOG_CHANNEL=stderr
+        ;;
+esac
 
 if [ -z "${APP_KEY:-}" ]; then
     log "APP_KEY is empty. Set it in .env before starting."
@@ -55,19 +26,20 @@ if [ -z "${APP_KEY:-}" ]; then
     exit 1
 fi
 
+# Only the app container migrates; the queue and scheduler wait for it through
+# compose's service_healthy dependency...
 if [ "$ROLE" = "app" ]; then
     log "Running migrations..."
-    php artisan migrate --force --no-interaction
-
-    if [ ! -L public/storage ] && [ ! -e public/storage ]; then
-        php artisan storage:link --no-interaction || true
-    fi
+    i=0
+    until campaigns migrate --force; do
+        i=$((i + 1))
+        if [ "$i" -ge 30 ]; then
+            log "Migrations did not run; is the database reachable?"
+            exit 1
+        fi
+        sleep 2
+    done
 fi
-
-log "Caching config / routes / views..."
-php artisan config:cache --no-interaction
-php artisan route:cache --no-interaction || log "route:cache skipped"
-php artisan view:cache --no-interaction || log "view:cache skipped"
 
 log "Starting (${ROLE}): $*"
 exec "$@"

@@ -4,48 +4,63 @@ Thanks for helping improve Campaigns.
 
 ## Development setup
 
+Rust **1.99+**, Node **24**, and SQLite (default) or MySQL. `npm run dev` starts the server,
+queue worker, scheduler and Vite together, restarting the Rust processes when code changes:
+
 ```bash
-composer install
 cp .env.example .env
-php artisan key:generate
-php artisan migrate
+cargo run -- key:generate
+cargo run -- migrate
 npm ci
-npm run dev          # Vite; separate terminal:
-php artisan serve
-php artisan queue:work
-php artisan schedule:work
+npm run dev            # or: npm run build && cargo run
 ```
 
-`composer dev` is the one-command runner for day-to-day development (it invokes
-`php artisan dev`); the commands above are the manual equivalent.
+The manual equivalent, in separate terminals, is the binary for each role plus Vite:
+
+```bash
+cargo run              # the app on http://localhost:8000
+cargo run -- queue:work
+cargo run -- schedule:work
+npm run dev:vite
+```
 
 For anything that sends mail (SMTP connections, invitations), use a local mail catcher such as
 [Mailpit](https://mailpit.axllent.org/) and point `MAIL_HOST` / `MAIL_PORT` at it.
-
-PHP **8.4**, Node **22**, and Composer are expected. SQLite is the default local DB.
 
 Production self-hosting uses Docker Compose — see [README.md](https://github.com/contactout/campaigns/blob/main/README.md).
 
 ## Before you open a PR
 
 ```bash
-php artisan test --compact
-vendor/bin/phpstan analyse --no-progress
-vendor/bin/pint --dirty
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test -- --test-threads=1
 npm run types:check
 npm run check
 ```
 
+`npm run types:check` regenerates the route helpers from `resources/routes/manifest.json` and
+then type-checks the pages, so a page importing a helper that no longer exists fails. `cargo test`
+runs the suite on SQLite; pass `--test-threads=1`, because the framework's per-test SQLite copies
+race at boot when every test runs at once (`database is locked`). CI runs it exactly that way.
+
 - Prefer small, focused pull requests
-- Add or update Pest tests for backend behavior changes
+- Add or update tests for backend behaviour changes: `#[laravel::test]` tests in `tests/*.rs`,
+  one file per area, with shared fixtures in `tests/support/`
 - Do not commit `.env`, secrets, or personal OAuth credentials
-- Match existing code style (Laravel Pint / project Prettier via `vp check`)
+- Match existing code style: `cargo fmt`, Clippy with `-D warnings`, and the project's
+  Prettier/ESLint rules through `vp check`
 
 ## AI assistants
 
-Project rules for AI coding assistants live in `.ai/rules/` and are committed. `AGENTS.md`
-and `CLAUDE.md` are gitignored: they are generated locally by `php artisan boost:install`
-(Laravel Boost, a dev dependency). Don't commit them.
+Project rules for AI coding assistants live in `.ai/rules/` and are committed; start at
+`.ai/rules/index.md` to find the rule file for the path you are editing.
+
+`.agents/skills/`, `AGENTS.md` and `CLAUDE.md` are gitignored: they hold agent instructions and
+skills written locally for an assistant, so don't commit them. The framework's own guides ship
+with the crate — read them under `$CARGO_HOME/registry/src/*/laravel-rust-*/docs/` (for example
+`routing.md`, `models.md`, `queries.md`, `queues.md`, `inertia.md`, `testing.md`) before reaching
+for an API. Laravel PHP's documentation is not a reference for this app's code.
 
 ## Scope notes
 

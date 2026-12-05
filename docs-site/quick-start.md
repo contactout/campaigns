@@ -113,7 +113,7 @@ campaign sending.
 - If mail isn't configured, verify a user from the command line:
 
 ```bash
-docker compose exec app php artisan campaigns:verify-user you@example.com
+docker compose exec app campaigns campaigns:verify-user you@example.com
 ```
 
 ## Local smoke test (self-signed TLS)

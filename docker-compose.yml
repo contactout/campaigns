@@ -25,8 +25,8 @@ services:
         environment:
             CONTAINER_ROLE: app
         volumes:
-            - app_storage:/var/www/html/storage/app
-            - app_logs:/var/www/html/storage/logs
+            - app_storage:/app/storage/app
+            - app_logs:/app/storage/logs
         depends_on:
             mysql:
                 condition: service_healthy
@@ -45,20 +45,10 @@ services:
         env_file: .env
         environment:
             CONTAINER_ROLE: queue
-        command:
-            [
-                'php',
-                'artisan',
-                'queue:work',
-                'database',
-                '--sleep=1',
-                '--tries=3',
-                '--timeout=120',
-                '--max-time=3600',
-            ]
+        command: ['campaigns', 'queue:work']
         volumes:
-            - app_storage:/var/www/html/storage/app
-            - app_logs:/var/www/html/storage/logs
+            - app_storage:/app/storage/app
+            - app_logs:/app/storage/logs
         depends_on:
             app:
                 condition: service_healthy
@@ -71,10 +61,10 @@ services:
         env_file: .env
         environment:
             CONTAINER_ROLE: scheduler
-        command: ['php', 'artisan', 'schedule:work']
+        command: ['campaigns', 'schedule:work']
         volumes:
-            - app_storage:/var/www/html/storage/app
-            - app_logs:/var/www/html/storage/logs
+            - app_storage:/app/storage/app
+            - app_logs:/app/storage/logs
         depends_on:
             app:
                 condition: service_healthy

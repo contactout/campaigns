@@ -13,8 +13,14 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # Keep build output inside the workspace so rust-cache can restore it...
+  CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+
 jobs:
-  ci:
+  rust:
     runs-on: ubuntu-latest
 
     steps:
@@ -23,36 +29,30 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
-          php-version: '8.4'
-          tools: composer:v2
-          coverage: none
+          components: rustfmt, clippy
 
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - name: Check formatting
+        run: cargo fmt --check
 
-      - name: Cache Composer dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
-          restore-keys: |
-            composer-${{ runner.os }}-
+          cache-on-failure: true
 
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '22'
-          cache: npm
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
 
-      - name: Setup Application
-        run: composer setup
-
-      - name: Run CI Checks
-        run: composer ci:check
+      # The framework's per-test SQLite copies race at boot when tests start together
+      # ("database is locked" on refreshed_database), even on two threads, so SQLite runs
+      # one test at a time. The MySQL job runs in parallel.
+      - name: Test against SQLite
+        run: |
+          cp .env.example .env
+          cargo run --quiet -- key:generate
+          cargo test -- --test-threads=1
 
   mysql:
     runs-on: ubuntu-latest
@@ -85,37 +85,46 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
-        with:
-          php-version: '8.4'
-          extensions: pdo_mysql
-          tools: composer:v2
-          coverage: none
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Get Composer cache directory
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Composer dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
         with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
-          restore-keys: |
-            composer-${{ runner.os }}-
+          cache-on-failure: true
+
+      - name: Test against MySQL
+        run: |
+          cp .env.example .env
+          cargo run --quiet -- key:generate
+          cargo test
+
+  frontend:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
 
-      - name: Setup Application
-        run: composer setup
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Run Pest suite against MySQL
-        run: php artisan test --compact
+      - name: Typecheck
+        run: npm run types:check
+
+      - name: Lint and format
+        run: npm run check
+
+      - name: Build assets
+        run: npm run build
 
   docker:
     runs-on: ubuntu-latest

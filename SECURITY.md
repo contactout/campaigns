@@ -25,7 +25,7 @@ reasonable window to investigate and ship a fix before any public disclosure.
   open registration if you accept strangers sending email from your domain
 - System mail (email verification, password resets, invitations) needs a working
   `MAIL_*` configuration. If you have none, mark a user verified from the server
-  with `php artisan campaigns:verify-user user@example.com`
+  with `campaigns campaigns:verify-user user@example.com`
 - Treat mailer connection tokens and SMTP passwords as secrets (they are
-  stored encrypted at rest via Laravel’s encrypted cast)
+  stored encrypted at rest with `APP_KEY`)
 - Rotate OAuth client secrets if you suspect compromise

@@ -20,7 +20,7 @@ body:
       options:
         - Docker Compose (production stack)
         - Docker Compose (local override)
-        - Local development (php artisan serve / composer dev)
+        - Local development (cargo run / npm run dev)
         - Other
     validations:
       required: true
