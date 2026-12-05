@@ -34,6 +34,11 @@ COPY vite.config.ts tsconfig.json components.json ./
 COPY resources resources
 COPY public public
 
+# The page title's app name is compiled into the assets, as the PHP image did by
+# building with .env.example; override with --build-arg VITE_APP_NAME=...
+ARG VITE_APP_NAME=Campaigns
+ENV VITE_APP_NAME=${VITE_APP_NAME}
+
 RUN npm run build
 
 # -----------------------------------------------------------------------------
