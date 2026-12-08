@@ -243,7 +243,10 @@ async fn the_edit_page_shows_one_pending_invitation_per_email(app: Application) 
         .assert_ok()
         .assert_inertia()
         .has_count("invitations", 1)
-        .equals("invitations.0.code", latest.code.as_str());
+        .equals("invitations.0.code", latest.code.as_str())
+        .satisfies("invitations.0.url", |url: String| {
+            url.ends_with(&format!("/login?invitation={}", latest.code))
+        });
 
     Ok(())
 }

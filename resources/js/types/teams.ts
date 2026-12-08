@@ -25,6 +25,7 @@ export type TeamInvitation = {
     role: TeamRole;
     role_label: string;
     created_at: string;
+    url: string;
 };
 
 export type TeamInvitationContext = {

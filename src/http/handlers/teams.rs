@@ -6,6 +6,7 @@ use laravel::validation::{ValidatesRequest, invalid};
 use serde_json::json;
 
 use crate::actions::teams::{self, delete_team, fallback_team, remove_member, switch_team};
+use crate::http::handlers::sessions;
 use crate::models::{Membership, Team, TeamInvitation, TeamPermission, TeamPermissions, TeamRole, User};
 use crate::support::team_name::TeamName;
 use crate::support::teams::UserTeam;
@@ -89,15 +90,19 @@ pub async fn edit(Authenticated(user): Authenticated<User>, Bound(team): Bound<T
         .into_iter()
         .filter(|invitation| seen.insert(invitation.email.to_lowercase()))
         .map(|invitation| {
-            json!({
+            // The same link the invitation email carries, for sharing it another way...
+            let url = route!(sessions::create, invitation = &invitation.code)?;
+
+            Ok(json!({
                 "code": invitation.code,
                 "email": invitation.email,
                 "role": invitation.role.value(),
                 "role_label": invitation.role.label(),
                 "created_at": invitation.created_at,
-            })
+                "url": url,
+            }))
         })
-        .collect::<Vec<_>>();
+        .collect::<laravel::Result<Vec<_>>>()?;
 
     let role = user.team_role(&team).await?;
 
