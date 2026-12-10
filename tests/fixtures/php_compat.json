@@ -1,0 +1,7 @@
+{
+    "key": "base64:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
+    "smtp_setting": "eyJpdiI6InVFc1ViU0xiQ2FaR0xXbjBwRDlJU0E9PSIsInZhbHVlIjoiSlIxeUZ3WGJrUlNOQkZ5dlV0N3A0a2ltajdWSWFLNlAvVWFvQiszMWt2WXdJSE95S0MwZisxcS9ZUS9mN3dEQVB6d3psSk0xQ3dobURKTHU5dXpkbW9lak5yZjFzTFlPMCtyUHpTdTIwMjc3UU5XWko4dGhMbldPbHN1SXUwSlAvUHc5VUM2M0pscFRDbmNXeEVmN2RRPT0iLCJtYWMiOiI4MGU1ZjQ4MDEyYzY5MmM2ZDY4MTNiNjYwOGQyNjU0YjY4YzI1MDQxNGY4ODk3Y2NiNWEwMDcwMzVmMDE1ZDUwIiwidGFnIjoiIn0=",
+    "string": "eyJpdiI6InNyK21ndmNJQ3FaR3duWkNqMjNSSVE9PSIsInZhbHVlIjoiYXRWb1RheWJCRUc0Q1h6dVgyUFpCUT09IiwibWFjIjoiYTA0OWFjYmY4ZGFhMDlkMjc3YWI4MzkwZDZjYzMwNzM1MDYxNWZjNTBjNzQyYzJlMDZmY2VkNDgwZWE0Njc4MiIsInRhZyI6IiJ9",
+    "signed_path": "/unsubscribe/42?signature=72a7efd2f7942d99a6fc31ea7d86ee4919f5c74b1dbb1c28fb252f78232e9297",
+    "app_url": "http://localhost:8000"
+}

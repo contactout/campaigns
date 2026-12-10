@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Rewritten on Laravel for Rust. One `campaigns` binary serves the app, runs the queue
+  (`campaigns queue:work`) and the scheduler (`campaigns schedule:work`); the Docker image
+  drops Nginx, PHP-FPM and Supervisor and runs as a non-root user. URLs, pages, the database
+  and `APP_KEY`-encrypted data carry over. See [docs/upgrading-to-rust.md](docs/upgrading-to-rust.md).
+- Timestamps are stored in whole seconds unless `DB_TIME_PRECISION` is set.
+
+### Removed
+
+- Two-factor authentication and passkeys, until they return in a later release. Users who had
+  two-factor enabled sign in with their password alone; their secrets are kept.
+
+### Upgrade notes
+
+- Drain the queue before upgrading; queued PHP jobs are not readable by the new app.
+- Everyone is logged out once: the cache, queue and session tables are rebuilt.
+- Password reset links sent before the upgrade stop working.
+
+## PHP release (unreleased before the rewrite)
+
 ### Added
 
 - Documentation site (VitePress), published to GitHub Pages.

@@ -1,5 +1,9 @@
 # Campaigns OS — phase plan
 
+> **Historical:** this describes the PHP application as it was before the Rust rewrite.
+> Paths such as `app/Http/Controllers/...` and commands such as `php artisan test`
+> no longer apply; see [docs/architecture.md](../../architecture.md) for the current code.
+
 One agent run per phase, sequential, same worktree (`campaigns-design`) and branch
 (`design/campaigns-os`). Never start a phase before the previous one is committed and
 its report written. The spec is `docs/design/campaigns-os/spec.md`; read it and the

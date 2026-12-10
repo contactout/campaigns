@@ -39,8 +39,8 @@ own inboxes, with replies and bounces detected automatically. It is not a newsle
 email service provider like Listmonk or Mautic.
 
 Team-owned campaigns, a contacts spreadsheet (lists included), SMTP / Gmail / Outlook
-sending, open & click tracking, unsubscribe, and reply/bounce detection. Multi-user teams via
-Laravel starter kit Fortify + teams.
+sending, open & click tracking, unsubscribe, and reply/bounce detection. Multi-user teams with
+invitations and roles.
 
-Built with Laravel 13, Inertia React, and Tailwind. Designed to run on your own server
-via Docker Compose.
+Built with Laravel for Rust, Inertia React, and Tailwind: one binary serves the app, the
+queue and the scheduler. Designed to run on your own server via Docker Compose.

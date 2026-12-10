@@ -1,6 +1,7 @@
 import { Form, Head, router } from '@inertiajs/react';
-import { ChevronDown, Mail, UserPlus, X } from 'lucide-react';
+import { Check, ChevronDown, Link2, Mail, UserPlus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import CancelInvitationModal from '@/components/cancel-invitation-modal';
 import DeleteTeamModal from '@/components/delete-team-modal';
 import Heading from '@/components/heading';
@@ -24,6 +25,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useClipboard } from '@/hooks/use-clipboard';
 import { useInitials } from '@/hooks/use-initials';
 import { edit, index, update } from '@/routes/teams';
 import { update as updateMember } from '@/routes/teams/members';
@@ -62,6 +64,15 @@ export default function TeamEdit({
         useState(false);
     const [invitationToCancel, setInvitationToCancel] =
         useState<TeamInvitation | null>(null);
+    const [copiedUrl, copy] = useClipboard();
+
+    const copyInvitationLink = async (invitation: TeamInvitation) => {
+        if (await copy(invitation.url)) {
+            toast.success(`Invite link for ${invitation.email} copied`);
+        } else {
+            toast.error('Could not copy the invite link');
+        }
+    };
 
     const pageTitle = useMemo(
         () =>
@@ -290,30 +301,62 @@ export default function TeamEdit({
                                         </div>
                                     </div>
 
-                                    {permissions.canCancelInvitation ? (
-                                        <TooltipProvider>
-                                            <Tooltip>
-                                                <TooltipTrigger asChild>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="sm"
-                                                        data-test="invitation-cancel-button"
-                                                        aria-label={`Cancel invitation for ${invitation.email}`}
-                                                        onClick={() =>
-                                                            confirmCancelInvitation(
-                                                                invitation,
-                                                            )
-                                                        }
-                                                    >
-                                                        <X className="h-4 w-4" />
-                                                    </Button>
-                                                </TooltipTrigger>
-                                                <TooltipContent>
-                                                    <p>Cancel invitation</p>
-                                                </TooltipContent>
-                                            </Tooltip>
-                                        </TooltipProvider>
-                                    ) : null}
+                                    <div className="flex items-center gap-1">
+                                        {permissions.canCreateInvitation ? (
+                                            <TooltipProvider>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            data-test="invitation-copy-link-button"
+                                                            aria-label={`Copy invite link for ${invitation.email}`}
+                                                            onClick={() =>
+                                                                copyInvitationLink(
+                                                                    invitation,
+                                                                )
+                                                            }
+                                                        >
+                                                            {copiedUrl ===
+                                                            invitation.url ? (
+                                                                <Check className="h-4 w-4" />
+                                                            ) : (
+                                                                <Link2 className="h-4 w-4" />
+                                                            )}
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        <p>Copy invite link</p>
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                        ) : null}
+
+                                        {permissions.canCancelInvitation ? (
+                                            <TooltipProvider>
+                                                <Tooltip>
+                                                    <TooltipTrigger asChild>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            data-test="invitation-cancel-button"
+                                                            aria-label={`Cancel invitation for ${invitation.email}`}
+                                                            onClick={() =>
+                                                                confirmCancelInvitation(
+                                                                    invitation,
+                                                                )
+                                                            }
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                        </Button>
+                                                    </TooltipTrigger>
+                                                    <TooltipContent>
+                                                        <p>Cancel invitation</p>
+                                                    </TooltipContent>
+                                                </Tooltip>
+                                            </TooltipProvider>
+                                        ) : null}
+                                    </div>
                                 </div>
                             ))}
                         </div>

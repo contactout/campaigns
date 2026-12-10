@@ -8,9 +8,10 @@ title: Operations
 # Logs
 docker compose logs -f app queue scheduler caddy
 
-# Artisan
-docker compose exec app php artisan about
-docker compose exec app php artisan tinker
+# Commands (the campaigns binary, not artisan)
+docker compose exec app campaigns list
+docker compose exec app campaigns migrate:status
+docker compose exec app campaigns route:list
 ```
 
 ## Upgrades
@@ -26,10 +27,16 @@ docker compose up -d --build
 Read [CHANGELOG.md](https://github.com/contactout/campaigns/blob/main/CHANGELOG.md) before upgrading. If you track `main` instead, use `git pull`
 followed by the same `docker compose up -d --build`.
 
-The app entrypoint runs `php artisan migrate --force` on start.
+The `app` container's entrypoint runs `campaigns migrate --force` on start, and the `queue`
+and `scheduler` containers wait for its health check before they start.
 
-The image and nginx site are named `campaigns` (previously `mmos`). Existing installs keep
-working — Compose picks up the new names on rebuild, and the database is untouched: keep
+**Upgrading from the PHP release?** Read
+[Upgrading from the PHP release](https://github.com/contactout/campaigns/blob/main/docs/upgrading-to-rust.md)
+first: drain the queue, and expect everyone to be logged out once. The new binary cannot read
+queued PHP jobs, so upgrade with the queue empty.
+
+The Docker image is named `campaigns` (previously `mmos`). Existing installs keep
+working — Compose picks up the new image on rebuild, and the database is untouched: keep
 whatever `DB_DATABASE` / `DB_USERNAME` your `.env` already sets. To pick up the new
 branding on an existing install, set `APP_NAME=Campaigns` in your `.env`.
 
