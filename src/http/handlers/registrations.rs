@@ -7,7 +7,7 @@ use laravel::prelude::*;
 
 use crate::actions;
 use crate::http::handlers::{dashboard, invitations, sessions::InvitationQuery};
-use crate::models::User;
+use crate::models::{TeamInvitation, User};
 use crate::support::{passwords, registration};
 
 #[laravel::input]
@@ -53,8 +53,28 @@ pub async fn store(
         })
         .await?;
 
-        let team_name = format!("{}'s Team", user.name);
-        actions::teams::create(&mut user, &team_name, true).await?;
+        // Registering from an invitation link for this email joins the inviting team, makes it the
+        // current team and creates no personal team: the person came to work in that team. Anyone
+        // else gets a personal team as before. A user who later loses every team gets a personal
+        // team when they next land (see `dashboard::redirect_intended`).
+        let invitation = match input.invitation.as_deref().filter(|code| !code.is_empty()) {
+            Some(code) => TeamInvitation::query()
+                .filter(TeamInvitation::code.eq(code) & TeamInvitation::is_valid())
+                .first()
+                .await?
+                .filter(|invitation| invitation.email.eq_ignore_ascii_case(&user.email)),
+            None => None,
+        };
+
+        match invitation {
+            Some(mut invitation) => {
+                actions::teams::accept_invitation(&mut user, &mut invitation).await?;
+            }
+            None => {
+                let team_name = format!("{}'s Team", user.name);
+                actions::teams::create(&mut user, &team_name, true).await?;
+            }
+        }
 
         Ok(user)
     })

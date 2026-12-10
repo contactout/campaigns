@@ -43,10 +43,18 @@ pub async fn show(Authenticated(user): Authenticated<User>, Bound(team): Bound<C
 /// Sends a user who just logged in, signed up or verified their email to the page they wanted, or
 /// to their landing team's dashboard...
 pub async fn redirect_intended(auth: &Auth<User>) -> laravel::Result<Redirect> {
-    let user = auth.user().await?.ok_or_else(|| laravel::abort(403))?;
-    let team = actions::teams::landing(&user)
-        .await?
-        .ok_or_else(|| laravel::abort(403))?;
+    let mut user = auth.user().await?.ok_or_else(|| laravel::abort(403))?;
+
+    // A user who joined only through an invitation has no personal team, so leaving or being removed
+    // from that team can leave them with none at all. They get a personal team here rather than a
+    // dead end.
+    let team = match actions::teams::landing(&user).await? {
+        Some(team) => team,
+        None => {
+            let team_name = format!("{}'s Team", user.name);
+            actions::teams::create(&mut user, &team_name, true).await?
+        }
+    };
 
     Ok(Redirect::intended(show, team.slug.as_str()))
 }
