@@ -71,6 +71,17 @@ export default function Register({ passwordRules, teamInvitation }: Props) {
                                     autoComplete="email"
                                     name="email"
                                     placeholder="email@example.com"
+                                    defaultValue={teamInvitation?.email}
+                                    readOnly={Boolean(teamInvitation)}
+                                    aria-readonly={
+                                        teamInvitation ? true : undefined
+                                    }
+                                    className={
+                                        teamInvitation
+                                            ? 'bg-muted text-muted-foreground'
+                                            : undefined
+                                    }
+                                    data-test="register-email"
                                 />
                                 <InputError message={errors.email} />
                             </div>

@@ -194,7 +194,8 @@ async fn the_login_screen_names_the_team_an_invitation_is_for(app: Application) 
         .assert_inertia()
         .component("auth/login")
         .equals("teamInvitation.code", invitation.code.as_str())
-        .equals("teamInvitation.teamName", team.name.as_str());
+        .equals("teamInvitation.teamName", team.name.as_str())
+        .equals("teamInvitation.email", "invited@example.com");
 
     Ok(())
 }
@@ -288,7 +289,8 @@ async fn the_registration_screen_names_the_team_an_invitation_is_for(app: Applic
         .assert_inertia()
         .component("auth/register")
         .equals("teamInvitation.code", invitation.code.as_str())
-        .equals("teamInvitation.teamName", team.name.as_str());
+        .equals("teamInvitation.teamName", team.name.as_str())
+        .equals("teamInvitation.email", "invited@example.com");
 
     Ok(())
 }
@@ -839,7 +841,7 @@ async fn registering_from_an_invitation_joins_the_team_and_lands_on_it(app: Appl
 }
 
 #[laravel::test]
-async fn registering_with_another_emails_invitation_does_not_join_the_team(app: Application) -> laravel::Result<()> {
+async fn registering_with_another_emails_invitation_is_refused(app: Application) -> laravel::Result<()> {
     let (owner, team) = support::owner().await?;
     let invitation = create!(TeamInvitation {
         code: laravel::str::random(64),
@@ -850,7 +852,46 @@ async fn registering_with_another_emails_invitation_does_not_join_the_team(app: 
     })
     .await?;
 
-    // Registration is open here, so the sign-up itself succeeds; the invitation is not used.
+    // Registration is open here, but an invitation locks the email to its own address.
+    app.post("/register")
+        .from(&format!("/register?invitation={}", invitation.code))
+        .form([
+            ("name", "New User"),
+            ("email", "new@example.com"),
+            ("password", "password"),
+            ("password_confirmation", "password"),
+            ("invitation", invitation.code.as_str()),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["email"])
+        .assert_guest();
+
+    assert!(!User::query().filter(User::email.eq("new@example.com")).exists().await?);
+    assert!(
+        TeamInvitation::find(invitation.id)
+            .await?
+            .expect("the invitation")
+            .accepted_at
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn registering_with_an_expired_invitation_leaves_the_email_open(app: Application) -> laravel::Result<()> {
+    let (owner, team) = support::owner().await?;
+    let invitation = create!(TeamInvitation {
+        code: laravel::str::random(64),
+        team_id: team.id,
+        email: "someone-else@example.com",
+        role: TeamRole::Member,
+        invited_by: owner.id,
+        expires_at: Some(laravel::now().timestamp().checked_sub(1.hours()).unwrap()),
+    })
+    .await?;
+
+    // An invitation that is no longer valid does not lock anything: this is a plain sign-up.
     app.post("/register")
         .form([
             ("name", "New User"),
@@ -867,28 +908,90 @@ async fn registering_with_another_emails_invitation_does_not_join_the_team(app: 
         .first()
         .await?
         .expect("the new user");
-
-    assert!(
-        !Membership::query()
-            .filter(Membership::user_id.eq(user.id) & Membership::team_id.eq(team.id))
-            .exists()
-            .await?
-    );
-    assert!(
-        TeamInvitation::find(invitation.id)
-            .await?
-            .expect("the invitation")
-            .accepted_at
-            .is_none()
-    );
-
-    // Without a usable invitation the user gets their own personal team, as before.
     let memberships = Membership::query()
         .filter(Membership::user_id.eq(user.id))
         .get()
         .await?;
+
     assert_eq!(memberships.len(), 1);
     assert_ne!(memberships[0].team_id, team.id);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn logging_in_with_another_emails_invitation_is_refused(app: Application) -> laravel::Result<()> {
+    let (owner, team) = support::owner().await?;
+    let (other, _) = support::owner().await?;
+    let invitation = create!(TeamInvitation {
+        code: laravel::str::random(64),
+        team_id: team.id,
+        email: "invited@example.com",
+        role: TeamRole::Member,
+        invited_by: owner.id,
+    })
+    .await?;
+
+    app.post("/login")
+        .from(&format!("/login?invitation={}", invitation.code))
+        .form([
+            ("email", other.email.as_str()),
+            ("password", "password"),
+            ("invitation", invitation.code.as_str()),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["email"])
+        .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn logging_in_with_the_invited_email_works(app: Application) -> laravel::Result<()> {
+    let (owner, team) = support::owner().await?;
+    let (invited, invited_team) = support::owner().await?;
+    let invitation = create!(TeamInvitation {
+        code: laravel::str::random(64),
+        team_id: team.id,
+        email: invited.email.to_uppercase(),
+        role: TeamRole::Member,
+        invited_by: owner.id,
+    })
+    .await?;
+
+    app.post("/login")
+        .form([
+            ("email", invited.email.as_str()),
+            ("password", "password"),
+            ("invitation", invitation.code.as_str()),
+        ])
+        .await
+        .assert_redirect_to(format!("/{}/dashboard", invited_team.slug))
+        .assert_authenticated_as(&invited);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_invalid_invitation_does_not_restrict_the_login_form(app: Application) -> laravel::Result<()> {
+    let (user, team) = support::owner().await?;
+
+    app.get("/login?invitation=not-a-real-code")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("auth/login")
+        .equals("teamInvitation", serde_json::Value::Null);
+
+    app.post("/login")
+        .form([
+            ("email", user.email.as_str()),
+            ("password", "password"),
+            ("invitation", "not-a-real-code"),
+        ])
+        .await
+        .assert_redirect_to(format!("/{}/dashboard", team.slug))
+        .assert_authenticated_as(&user);
 
     Ok(())
 }
