@@ -4,7 +4,7 @@ use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::session::Session;
-use laravel::validation::ValidRequest;
+use laravel::validation::{ValidRequest, invalid};
 
 use crate::http::handlers::{dashboard, invitations};
 use crate::models::User;
@@ -19,6 +19,8 @@ pub struct Login {
     pub password: Password,
     #[serde(default)]
     pub remember: bool,
+    /// The invitation code when the login form was opened from an invitation link.
+    pub invitation: Option<String>,
 }
 
 #[laravel::query]
@@ -45,6 +47,13 @@ pub async fn store(auth: Auth<User>, input: ValidRequest<Login>) -> laravel::Res
     let key = format!("login:{}|{}", input.email, input.request().ip());
 
     rate_limit::check(&key, limit).await??;
+
+    // An invitation link locks the email: a valid invitation may only be used by its own address.
+    if let Some(invited) = invitations::invited_email(input.invitation.as_deref()).await?
+        && !invited.eq_ignore_ascii_case(&input.email)
+    {
+        invalid!(email => invitations::EMAIL_MISMATCH);
+    }
 
     if let Err(error) = auth
         .attempt(&input.email, &input.password)

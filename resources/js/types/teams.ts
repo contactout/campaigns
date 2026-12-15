@@ -31,6 +31,8 @@ export type TeamInvitation = {
 export type TeamInvitationContext = {
     code: string;
     teamName: string;
+    /** The invited address: the login and sign-up forms show it read-only. */
+    email: string;
 };
 
 export type DashboardInvitation = {

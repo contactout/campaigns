@@ -4,6 +4,7 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
+use laravel::validation::invalid;
 
 use crate::actions;
 use crate::http::handlers::{dashboard, invitations, sessions::InvitationQuery};
@@ -44,6 +45,13 @@ pub async fn store(
         registration::allows(input.invitation.as_deref(), Some(&input.email)).await?,
         403,
     )?;
+
+    // An invitation link locks the email: a valid invitation may only be used by its own address.
+    if let Some(invited) = invitations::invited_email(input.invitation.as_deref()).await?
+        && !invited.eq_ignore_ascii_case(&input.email)
+    {
+        invalid!(email => invitations::EMAIL_MISMATCH);
+    }
 
     let user = db::transaction(async |_| {
         let mut user = create!(User {

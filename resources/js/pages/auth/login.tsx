@@ -44,6 +44,14 @@ export default function Login({
             >
                 {({ processing, errors }) => (
                     <>
+                        {teamInvitation && (
+                            <input
+                                type="hidden"
+                                name="invitation"
+                                value={teamInvitation.code}
+                            />
+                        )}
+
                         <div className="grid gap-6">
                             <div className="grid gap-2">
                                 <Label htmlFor="email">Email address</Label>
@@ -52,10 +60,21 @@ export default function Login({
                                     type="email"
                                     name="email"
                                     required
-                                    autoFocus
+                                    autoFocus={!teamInvitation}
                                     tabIndex={1}
                                     autoComplete="email"
                                     placeholder="email@example.com"
+                                    defaultValue={teamInvitation?.email}
+                                    readOnly={Boolean(teamInvitation)}
+                                    aria-readonly={
+                                        teamInvitation ? true : undefined
+                                    }
+                                    className={
+                                        teamInvitation
+                                            ? 'bg-muted text-muted-foreground'
+                                            : undefined
+                                    }
+                                    data-test="login-email"
                                 />
                                 <InputError message={errors.email} />
                             </div>
@@ -77,6 +96,7 @@ export default function Login({
                                     id="password"
                                     name="password"
                                     required
+                                    autoFocus={Boolean(teamInvitation)}
                                     tabIndex={2}
                                     autoComplete="current-password"
                                     placeholder="Password"
