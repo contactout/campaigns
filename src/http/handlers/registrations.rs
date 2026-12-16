@@ -1,13 +1,14 @@
 use laravel::auth::{Auth, EmailVerification};
 use laravel::db;
 use laravel::hash::Password;
-use laravel::inertia::{self, Page, props};
+use laravel::inertia::{self, props};
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::actions;
-use crate::http::handlers::{dashboard, invitations, sessions::InvitationQuery};
+use crate::http::handlers::sessions::{self, InvitationQuery};
+use crate::http::handlers::{dashboard, invitations};
 use crate::models::{TeamInvitation, User};
 use crate::support::{passwords, registration};
 
@@ -24,16 +25,43 @@ pub struct Register {
     pub invitation: Option<String>,
 }
 
-pub async fn create(Query(query): Query<InvitationQuery>) -> laravel::Result<Page> {
+pub async fn create(Query(query): Query<InvitationQuery>) -> laravel::Result<Response> {
     laravel::abort_unless(registration::allows(query.invitation.as_deref(), None).await?, 404)?;
+
+    let invitation = invitations::context(query.invitation.as_deref()).await?;
+
+    // The invited address already has an account, so signing up cannot work: the person is sent to
+    // log in with the same invitation, which joins them to the team.
+    if let Some(invitation) = &invitation {
+        let email = invitation.email.to_lowercase();
+        let has_account = User::query()
+            .filter(db::raw!("LOWER(email) = {email}"))
+            .exists()
+            .await?;
+
+        if has_account {
+            let login = route!(sessions::create, invitation = &invitation.code)?;
+
+            return Ok(Redirect::to(login)
+                .with(
+                    "status",
+                    format!(
+                        "You already have an account. Log in to join the \"{}\" team.",
+                        invitation.team_name
+                    ),
+                )
+                .into_response());
+        }
+    }
 
     Ok(inertia::render(
         "auth/register",
         props! {
             passwordRules => passwords::rules_attribute(),
-            teamInvitation => invitations::context(query.invitation.as_deref()).await?,
+            teamInvitation => invitation,
         },
-    ))
+    )
+    .into_response())
 }
 
 pub async fn store(

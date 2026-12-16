@@ -959,6 +959,8 @@ async fn logging_in_with_the_invited_email_works(app: Application) -> laravel::R
     })
     .await?;
 
+    // Logging in from the invitation link joins the inviting team and lands on it, with no Accept
+    // step; the user keeps their own team too.
     app.post("/login")
         .form([
             ("email", invited.email.as_str()),
@@ -966,8 +968,119 @@ async fn logging_in_with_the_invited_email_works(app: Application) -> laravel::R
             ("invitation", invitation.code.as_str()),
         ])
         .await
-        .assert_redirect_to(format!("/{}/dashboard", invited_team.slug))
+        .assert_redirect_to(format!("/{}/dashboard", team.slug))
         .assert_authenticated_as(&invited);
+
+    let invited = User::find(invited.id).await?.expect("the invited user");
+
+    assert_eq!(invited.current_team_id, Some(team.id));
+    assert!(
+        Membership::query()
+            .filter(
+                Membership::user_id.eq(invited.id)
+                    & Membership::team_id.eq(team.id)
+                    & Membership::role.eq(TeamRole::Member)
+            )
+            .exists()
+            .await?
+    );
+    assert!(
+        Membership::query()
+            .filter(Membership::user_id.eq(invited.id) & Membership::team_id.eq(invited_team.id))
+            .exists()
+            .await?
+    );
+    assert!(
+        TeamInvitation::find(invitation.id)
+            .await?
+            .expect("the invitation")
+            .accepted_at
+            .is_some()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_login_from_an_invitation_does_not_accept_it(app: Application) -> laravel::Result<()> {
+    let (owner, team) = support::owner().await?;
+    let (invited, _) = support::owner().await?;
+    let invitation = create!(TeamInvitation {
+        code: laravel::str::random(64),
+        team_id: team.id,
+        email: invited.email.as_str(),
+        role: TeamRole::Member,
+        invited_by: owner.id,
+    })
+    .await?;
+
+    app.post("/login")
+        .from(&format!("/login?invitation={}", invitation.code))
+        .form([
+            ("email", invited.email.as_str()),
+            ("password", "wrong-password"),
+            ("invitation", invitation.code.as_str()),
+        ])
+        .await
+        .assert_guest();
+
+    assert!(
+        !Membership::query()
+            .filter(Membership::user_id.eq(invited.id) & Membership::team_id.eq(team.id))
+            .exists()
+            .await?
+    );
+    assert!(
+        TeamInvitation::find(invitation.id)
+            .await?
+            .expect("the invitation")
+            .accepted_at
+            .is_none()
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_sign_up_link_sends_an_existing_account_to_log_in(app: Application) -> laravel::Result<()> {
+    let (owner, team) = support::owner().await?;
+    let (existing, _) = support::owner().await?;
+    let invitation = create!(TeamInvitation {
+        code: laravel::str::random(64),
+        team_id: team.id,
+        email: existing.email.to_uppercase(),
+        role: TeamRole::Member,
+        invited_by: owner.id,
+    })
+    .await?;
+
+    let response = app.get(format!("/register?invitation={}", invitation.code)).await;
+
+    response
+        .assert_redirect_to(format!("/login?invitation={}", invitation.code))
+        .assert_session_has(
+            "status",
+            format!(
+                "You already have an account. Log in to join the \"{}\" team.",
+                team.name
+            ),
+        );
+
+    // An invited address without an account still gets the sign-up form.
+    let fresh = create!(TeamInvitation {
+        code: laravel::str::random(64),
+        team_id: team.id,
+        email: "nobody-yet@example.com",
+        role: TeamRole::Member,
+        invited_by: owner.id,
+    })
+    .await?;
+
+    app.get(format!("/register?invitation={}", fresh.code))
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("auth/register");
 
     Ok(())
 }

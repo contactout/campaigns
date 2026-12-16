@@ -6,8 +6,10 @@ use laravel::rate_limit::{self, Limit};
 use laravel::session::Session;
 use laravel::validation::{ValidRequest, invalid};
 
+use crate::actions;
 use crate::http::handlers::{dashboard, invitations};
-use crate::models::User;
+use crate::models::{Team, TeamInvitation, User};
+use crate::support::toast;
 
 #[laravel::input]
 #[validate(anyone)]
@@ -65,6 +67,25 @@ pub async fn store(auth: Auth<User>, input: ValidRequest<Login>) -> laravel::Res
     }
 
     rate_limit::clear(&key).await?;
+
+    // Logging in from an invitation link joins the inviting team at once and lands on it, the same
+    // as signing up from one: there is no separate Accept step. The email was checked against the
+    // invitation above, so a valid invitation here is this user's own.
+    if let Some(code) = input.invitation.as_deref().filter(|code| !code.is_empty())
+        && let Some(mut invitation) = TeamInvitation::query()
+            .filter(TeamInvitation::code.eq(code) & TeamInvitation::is_valid())
+            .first()
+            .await?
+        && invitation.email.eq_ignore_ascii_case(&input.email)
+        && let Some(mut user) = auth.user().await?
+        && let Some(team) = Team::find(invitation.team_id).await?
+    {
+        actions::teams::accept_invitation(&mut user, &mut invitation).await?;
+
+        toast::success(format!("You joined the \"{}\" team.", team.name))?;
+
+        return Ok(Redirect::route(dashboard::show, team.slug.as_str()));
+    }
 
     dashboard::redirect_intended(&auth).await
 }
